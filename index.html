@@ -67,6 +67,7 @@ main{flex:1;padding:12px 16px 120px}
 .kpi{background:var(--card);border-radius:14px;padding:10px 12px}
 .kpi b{display:block;font-size:19px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .kpi span{font-size:13px;color:var(--mute)}
+@media(max-width:440px){.kpis{grid-template-columns:1fr;gap:0;background:var(--card);border-radius:14px;padding:4px 14px}.kpi{display:flex;justify-content:space-between;align-items:baseline;padding:9px 0;border-radius:0;background:none;border-bottom:1px solid var(--line)}.kpi:last-child{border-bottom:0}.kpi span{font-size:16px}.kpi b{font-size:18px}}
 .list{background:var(--card);border-radius:14px;overflow:hidden;margin-bottom:14px}
 .item{display:flex;gap:12px;align-items:center;padding:12px 14px;border-bottom:1px solid var(--line);cursor:pointer;width:100%;text-align:left;border-left:0;border-right:0;border-top:0;background:none}
 .item:last-child{border-bottom:0}
@@ -85,6 +86,8 @@ h2{font-size:14px;font-weight:600;color:var(--mute);margin:18px 4px 6px}
 .sheet .box{background:var(--bg);width:100%;max-width:560px;border-radius:18px 18px 0 0;padding:16px 16px calc(20px + env(safe-area-inset-bottom));max-height:80vh;overflow:auto}
 .sheet h3{margin:4px 4px 12px;font-size:18px}
 .toast{position:fixed;left:50%;bottom:calc(96px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:15px;z-index:30;max-width:90vw;text-align:center}
+.seg{display:grid;grid-template-columns:1fr 1fr;background:var(--card);border-radius:12px;padding:3px;margin:0 0 12px}.seg button{border:0;background:none;border-radius:9px;min-height:40px;font-size:16px;cursor:pointer;color:var(--mute)}.seg button.on{background:var(--line);color:var(--ink);font-weight:600}
+.big.bn{color:light-dark(#2f6fd6,#5b9bff)}.save.bn{background:light-dark(#2f6fd6,#3a7be0)}
 .empty{text-align:center;padding:40px 20px;color:var(--mute)}
 .note{font-size:13px;color:var(--mute);text-align:center;margin:16px 0}
 @media (prefers-reduced-motion:no-preference){.sheet .box{animation:up .18s ease-out}@keyframes up{from{transform:translateY(30px);opacity:.6}}}
@@ -108,6 +111,7 @@ const dayName=iso=>iso===today()?'Сегодня':iso===shift(today(),-1)?'Вч�
 const money=n=>new Intl.NumberFormat('ru-RU',{maximumFractionDigits:2}).format(Math.round((+n||0)*100)/100)+' ₽';
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const num=v=>(v===''||v==null||isNaN(+v))?null:+v;
+const gross=x=>num(x.net)==null?0:grossOf(+x.net,x.tax);
 const total=x=>{const k=num(x.qty)??1,p=num(x.price),h=num(x.hours),r=num(x.rate);return (p!=null?k*p:0)+(h!=null&&r!=null?k*h*r:0)};
 
 let P={}; // projects by id
@@ -134,8 +138,8 @@ function evalExpr(s){ if(!s)return 0; const t=s.replace(/,/g,'.').match(/(\d*\.?
   const a=[nums[0]],o=[];for(let i=0;i<ops.length;i++){const op=ops[i],n=nums[i+1];
     if(op==='×')a[a.length-1]*=n;else if(op==='÷')a[a.length-1]=n?a[a.length-1]/n:0;else{o.push(op);a.push(n)}}
   return Math.round(a.reduce((s,v,i)=>i?(o[i-1]==='+'?s+v:s-v):v,0)*100)/100 }
-function recent(p,field){const seen=new Set(),out=[];const all=Object.values(P).flatMap(q=>q.expenses||[]);
-  [...(p.expenses||[]),...all].sort((a,b)=>(b.t||0)-(a.t||0)).forEach(x=>{const v=(x[field]||'').trim();if(v&&!seen.has(v)){seen.add(v);out.push(v)}});return out}
+function recent(p,field,key='expenses'){const seen=new Set(),out=[];const all=Object.values(P).flatMap(q=>q[key]||[]);
+  [...(p[key]||[]),...all].sort((a,b)=>(b.t||0)-(a.t||0)).forEach(x=>{const v=(x[field]||'').trim();if(v&&!seen.has(v)){seen.add(v);out.push(v)}});return out}
 
 /* ---------- views ---------- */
 function render(){
@@ -160,9 +164,10 @@ function renderHome(){
 }
 function renderProject(p){
   const s=stats(p);
+  if(view.tab==='bn') return renderBnList(p);
   const items=[...(p.expenses||[]).map(x=>({...x,k:'exp'})),...(p.incomes||[]).map(x=>({...x,k:'inc'}))].sort((a,b)=>b.date.localeCompare(a.date)||(b.t||0)-(a.t||0));
   const groups={};items.forEach(x=>(groups[x.date]=groups[x.date]||[]).push(x));
-  const body=`<div class="kpis"><div class="kpi"><span>Получено</span><b>${money(s.got)}</b></div><div class="kpi"><span>Потрачено</span><b>${money(s.spent)}</b></div><div class="kpi"><span>${s.rest<0?'Перерасход':'Остаток'}</span><b style="color:${s.rest<0?'var(--bad)':'var(--ok)'}">${money(Math.abs(s.rest))}</b></div></div>
+  const body=`${segHtml()}<div class="kpis"><div class="kpi"><span>Получено</span><b>${money(s.got)}</b></div><div class="kpi"><span>Потрачено</span><b>${money(s.spent)}</b></div><div class="kpi"><span>${s.rest<0?'Перерасход':'Остаток'}</span><b style="color:${s.rest<0?'var(--bad)':'var(--ok)'}">${money(Math.abs(s.rest))}</b></div></div>
    <div class="btns"><button class="btn" data-act="newinc">＋ Поступление</button><button class="btn" data-act="export">Выгрузить в Excel</button></div>
    ${s.norc?`<p class="small muted" style="margin:0 4px 8px"><span class="dot" style="display:inline-block"></span> Без чека: ${s.norc}</p>`:''}
    ${items.length?Object.keys(groups).map(d=>`<h2>${esc(dayName(d))}</h2><div class="list">${groups[d].map(x=>x.k==='exp'?
@@ -171,6 +176,18 @@ function renderProject(p){
      :`<div class="empty">Записей пока нет. Нажмите «Добавить расход».</div>`}`;
   shell(p.name,`<button class="ib" data-act="home" aria-label="Назад">‹</button>`,`<button class="ib" data-act="editp" aria-label="Настройки проекта">⋯</button>`,body,
    `<div class="bar"><div class="in"><button class="save" data-act="newexp">Добавить расход</button></div></div>`);
+}
+function segHtml(){return `<div class="seg" role="tablist"><button class="${view.tab!=='bn'?'on':''}" data-act="tabcash" role="tab">Наличные</button><button class="${view.tab==='bn'?'on':''}" data-act="tabbn" role="tab">Безнал</button></div>`}
+function renderBnList(p){
+  const L=p.cashless||[];const net=L.reduce((a,x)=>a+(num(x.net)||0),0),gr=L.reduce((a,x)=>a+gross(x),0);
+  const groups={};[...L].sort((a,b)=>(b.date||'').localeCompare(a.date||'')||(b.t||0)-(a.t||0)).forEach(x=>{const k=x.dept||'Без департамента';(groups[k]=groups[k]||[]).push(x)});
+  const body=`${segHtml()}<div class="kpis"><div class="kpi"><span>Без налогов</span><b>${money(net)}</b></div><div class="kpi"><span>С налогами</span><b>${money(gr)}</b></div><div class="kpi"><span>Налоги</span><b>${money(gr-net)}</b></div></div>
+   <div class="btns"><button class="btn wide" data-act="export">Выгрузить в Excel</button></div>
+   ${L.length?Object.keys(groups).map(g=>`<h2>${esc(g)} · ${money(groups[g].reduce((a,x)=>a+gross(x),0))}</h2><div class="list">${groups[g].map(x=>
+     `<button class="item" data-edit="${esc(x.id)}"><div class="t"><div>${esc(x.note||x.dept||'Без описания')}</div><div class="small muted">${esc([x.tax||'Налог не выбран',x.date?ru(x.date):'',x.phone].filter(Boolean).join(' · '))}</div></div><div class="a" style="text-align:right">${money(gross(x))}<div class="small muted">${money(x.net)} без нал.</div></div></button>`).join('')}</div>`).join('')
+     :`<div class="empty">Безнала пока нет. Нажмите «Добавить безнал».</div>`}`;
+  shell(p.name,`<button class="ib" data-act="home" aria-label="Назад">‹</button>`,`<button class="ib" data-act="editp" aria-label="Настройки проекта">⋯</button>`,body,
+   `<div class="bar"><div class="in"><button class="save bn" data-act="newbn">Добавить безнал</button></div></div>`);
 }
 function renderEditProject(p){
   const isNew=!p; const d=p||{name:'',resp:localStorage.getItem('ledger.resp')||'',cats:DEF_CATS};
@@ -183,6 +200,7 @@ function renderEditProject(p){
   if(isNew) setTimeout(()=>document.getElementById('f-name')?.focus(),50);
 }
 function renderEntry(p){
+  if(view.draft.kind==='bn') return renderBn(p);
   const d=view.draft, inc=d.kind==='inc', amt=evalExpr(d.expr);
   const tot=inc?amt:total({...d,price:amt||null});
   const hasOp=/[+\-×÷]/.test(d.expr);
@@ -210,19 +228,45 @@ function renderEntry(p){
    <button class="save ${inc?'inc':''}" data-act="saveentry" ${amt>0||(!inc&&tot>0)?'':'disabled'}>${inc?'Сохранить':(d.receipt?'Сохранить · с чеком':'Сохранить')}</button></div></div></div>`);
   if(view.focus){const el=$app.querySelector(`[data-f="${view.focus}"]`);if(el){el.focus();const l=el.value.length;try{el.setSelectionRange(l,l)}catch(e){}}}
 }
+function renderBn(p){
+  const d=view.draft, amt=evalExpr(d.expr), hasOp=/[+\-×÷]/.test(d.expr), g=grossOf(amt,d.tax);
+  const ch=(f,key)=>{if(view.focus!==f)return'';const arr=recent(p,f,key).filter(t=>!d[f]||t.toLowerCase().includes(d[f].toLowerCase())&&t!==d[f]).slice(0,10);return arr.length?`<div class="chips">${arr.map(t=>`<button class="chip" data-pick="${f}" data-v="${esc(t)}">${esc(t)}</button>`).join('')}</div>`:''};
+  const row=(lab,inner)=>`<div class="row"><label>${lab}</label>${inner}</div>`;
+  const body=`<div class="big bn" data-act="pad">${money(amt).replace(' ₽','')} ₽</div>
+   <div class="expr">${hasOp?esc(d.expr):(amt?'без налогов · с налогами '+money(g):'сумма без налогов')}</div>
+   <div class="rows">
+   ${row('Департамент',`<input data-f="dept" value="${esc(d.dept)}" placeholder="Свет, звук, площадка…" autocomplete="off">`)+ch('dept','cashless')}
+   ${row('Налог',`<span class="val ${d.tax?'set':''}" data-act="taxes">${esc(d.tax||'Выбрать')}</span><span class="chev">›</span>`)}
+   ${d.tax?`<p class="small muted" style="margin:6px 0">${esc(d.tax)}: ${money(amt)} / (1 − ${Math.round(taxRate(d.tax)*100)}%)${/НДС/.test(d.tax)?' × 1,05':''} = <b style="color:var(--ink)">${money(g)}</b></p>`:''}
+   ${row('Дата',`<span class="val set">${esc(dayName(d.date))}</span><span class="chev">›</span><input type="date" data-f="date" value="${esc(d.date)}">`)}
+   ${row('Ссылка',`<input data-f="link" type="url" inputmode="url" value="${esc(d.link)}" placeholder="Документы, договор" autocomplete="off">`)}
+   ${row('Телефон',`<input data-f="phone" type="tel" value="${esc(d.phone)}" placeholder="+7…" autocomplete="off">`)}
+   ${row('Примечание',`<input data-f="note" value="${esc(d.note)}" placeholder="Исполнитель, за что">`)}
+   </div>
+   ${d.id?`<div class="btns" style="margin-top:16px"><button class="btn danger wide" data-act="delentry">Удалить запись</button></div>`:''}
+   ${view.showPad?`<div style="height:300px"></div>`:''}`;
+  const padHtml=view.showPad?`<div class="pad">${['7','8','9','÷','4','5','6','×','1','2','3','−',',','0','⌫','+'].map(k=>`<button data-k="${k}" class="${'÷×−+'.includes(k)?'op':''}" aria-label="${k==='⌫'?'Стереть':k}">${k}</button>`).join('')}</div>`:'';
+  shell(d.id?'Безнал':'Новый безнал',`<button class="ib" data-act="cancel" aria-label="Закрыть">✕</button>`,'',body,
+   `<div class="bar"><div class="in" style="flex-direction:column;gap:0;align-items:stretch">${padHtml}<div style="display:flex;gap:12px;align-items:center;padding-top:10px">
+   <button class="save bn" data-act="saveentry" ${amt>0?'':'disabled'}>Сохранить</button></div></div></div>`);
+  if(view.focus){const el=$app.querySelector(`[data-f="${view.focus}"]`);if(el){el.focus();const l=el.value.length;try{el.setSelectionRange(l,l)}catch(e){}}}
+}
 function sheetHtml(){
   const p=P[view.pid],s=view.sheet;
   if(s==='cats') return `<div class="sheet" data-act="closesheet"><div class="box"><h3>Категория</h3><div class="list">${(p.cats||DEF_CATS).map(c=>`<button class="item" data-cat="${esc(c)}"><div class="t">${esc(c)}</div>${view.draft.cat===c?'<span style="color:var(--acc)">✓</span>':''}</button>`).join('')}<button class="item" data-cat=""><div class="t muted">Без категории</div></button></div></div></div>`;
+  if(s==='taxes') return `<div class="sheet" data-act="closesheet"><div class="box"><h3>Налог (СЗ / ИП / ООО)</h3><div class="list">${TAXES.map(c=>`<button class="item" data-tax="${esc(c)}"><div class="t">${esc(c)}</div>${view.draft.tax===c?'<span style="color:var(--acc)">✓</span>':''}</button>`).join('')}<button class="item" data-tax=""><div class="t muted">Не выбран</div></button></div></div></div>`;
   if(s==='confirm') return `<div class="sheet" data-act="closesheet"><div class="box"><h3>${esc(view.confirm.text)}</h3><div class="btns"><button class="btn" data-act="closesheet">Отмена</button><button class="btn danger" data-act="confirmyes">Удалить</button></div></div></div>`;
   return '';
 }
 
 /* ---------- actions ---------- */
-function openDraft(kind,x){view.draft=x?{...x,kind,expr:String(kind==='inc'?x.amount:x.price??'').replace('.',',')}:{kind,expr:'',title:'',cat:'',qty:'',date:today(),hours:'',rate:'',party:'',comment:'',receipt:false};
+function openDraft(kind,x){if(kind==='bn'){view.draft=x?{link:'',phone:'',note:'',dept:'',tax:'',...x,kind,expr:String(x.net??'').replace('.',','),date:x.date||today()}:{kind,expr:'',dept:'',tax:'',date:today(),link:'',phone:'',note:''};view.showPad=!x;view.focus=null;render();window.scrollTo(0,0);return}
+  view.draft=x?{...x,kind,expr:String(kind==='inc'?x.amount:x.price??'').replace('.',',')}:{kind,expr:'',title:'',cat:'',qty:'',date:today(),hours:'',rate:'',party:'',comment:'',receipt:false};
   if(x)view.draft.receipt=!!x.receipt; view.showPad=!x; view.focus=null; render(); window.scrollTo(0,0)}
 function saveEntry(){
   const p=P[view.pid],d=view.draft,amt=evalExpr(d.expr),t=Date.now();
-  if(d.kind==='inc'){const x={id:d.id||uid(),date:d.date,amount:amt,comment:d.comment.trim(),t:d.t||t};p.incomes=(p.incomes||[]).filter(i=>i.id!==x.id).concat(x)}
+  if(d.kind==='bn'){const x={id:d.id||uid(),dept:d.dept.trim(),net:amt,tax:d.tax,date:d.date,link:d.link.trim(),phone:d.phone.trim(),note:d.note.trim(),t:d.t||t};p.cashless=(p.cashless||[]).filter(i=>i.id!==x.id).concat(x)}
+  else if(d.kind==='inc'){const x={id:d.id||uid(),date:d.date,amount:amt,comment:d.comment.trim(),t:d.t||t};p.incomes=(p.incomes||[]).filter(i=>i.id!==x.id).concat(x)}
   else{const x={id:d.id||uid(),title:d.title.trim(),cat:d.cat,qty:num(String(d.qty).replace(',','.')),price:amt||null,date:d.date,hours:num(String(d.hours).replace(',','.')),rate:num(String(d.rate).replace(',','.')),party:d.party.trim(),comment:d.comment.trim(),receipt:!!d.receipt,t:d.t||t};
     p.expenses=(p.expenses||[]).filter(i=>i.id!==x.id).concat(x)}
   save(p.id); view.draft=null; render(); toast('Сохранено');
@@ -237,19 +281,21 @@ async function exportXlsx(p){
   }catch(e){ if(e&&e.code==='declined')return; toast('Не получилось выгрузить: '+(e&&(e.message||e.code)||'ошибка')) }
 }
 $app.addEventListener('click',e=>{
-  const t=e.target.closest('[data-act],[data-open],[data-edit],[data-k],[data-cat],[data-pick]');if(!t)return;
+  const t=e.target.closest('[data-act],[data-open],[data-edit],[data-k],[data-cat],[data-tax],[data-pick]');if(!t)return;
   if(t.classList.contains('sheet')&&e.target!==t)return;
   const p=P[view.pid],a=t.dataset.act;
-  if(t.dataset.open){view.name='project';view.pid=t.dataset.open;render();window.scrollTo(0,0);return}
-  if(t.dataset.edit){const id=t.dataset.edit,x=(p.expenses||[]).find(i=>i.id===id);if(x)openDraft('exp',x);else{const y=(p.incomes||[]).find(i=>i.id===id);if(y)openDraft('inc',y)}return}
+  if(t.dataset.open){view.tab='cash';view.name='project';view.pid=t.dataset.open;render();window.scrollTo(0,0);return}
+  if(t.dataset.edit){const id=t.dataset.edit,z=(p.cashless||[]).find(i=>i.id===id);if(z){openDraft('bn',z);return}const x=(p.expenses||[]).find(i=>i.id===id);if(x)openDraft('exp',x);else{const y=(p.incomes||[]).find(i=>i.id===id);if(y)openDraft('inc',y)}return}
   if(t.dataset.k!=null){const k=t.dataset.k,d=view.draft;
     if(k==='⌫')d.expr=d.expr.slice(0,-1);
     else if('÷×−+'.includes(k)){const op=k==='−'?'-':k;if(!d.expr)return;d.expr=/[+\-×÷]$/.test(d.expr)?d.expr.slice(0,-1)+op:d.expr+op}
     else if(k===','){const last=d.expr.split(/[+\-×÷]/).pop();if(!last.includes(','))d.expr+=(last?'':'0')+','}
     else{const last=d.expr.split(/[+\-×÷]/).pop();if(last.length<10)d.expr+=k}
     view.focus=null;render();return}
+  if(t.dataset.tax!=null){view.draft.tax=t.dataset.tax;view.sheet=null;render();return}
   if(t.dataset.cat!=null){view.draft.cat=t.dataset.cat;view.sheet=null;render();return}
   if(t.dataset.pick){const f=t.dataset.pick,v=t.dataset.v,d=view.draft;d[f]=v;
+    if(f==='dept'){const prev=Object.values(P).flatMap(q=>q.cashless||[]).filter(x=>x.dept===v).sort((a,b)=>b.t-a.t)[0];if(prev&&!d.tax)d.tax=prev.tax||''}
     if(f==='title'){const prev=Object.values(P).flatMap(q=>q.expenses||[]).filter(x=>x.title===v).sort((a,b)=>b.t-a.t)[0];
       if(prev){if(!d.cat&&p.cats.includes(prev.cat))d.cat=prev.cat;if(!d.party)d.party=prev.party||'';if(!d.expr&&prev.price)d.expr=String(prev.price).replace('.',',');if(!d.rate&&prev.rate)d.rate=prev.rate}}
     view.focus=null;render();return}
@@ -266,11 +312,15 @@ $app.addEventListener('click',e=>{
       save(view.pid);view.name='project';render();break}
     case'archp':p.archived=!p.archived;save(p.id);view.name='home';render();break;
     case'delp':view.sheet='confirm';view.confirm={text:`Удалить проект «${p.name}» со всеми записями?`,run:()=>{delete P[p.id];persistLocal();view.name='home';view.pid=null}};render();break;
-    case'delentry':view.sheet='confirm';view.confirm={text:'Удалить эту запись?',run:()=>{const id=view.draft.id;p.expenses=(p.expenses||[]).filter(x=>x.id!==id);p.incomes=(p.incomes||[]).filter(x=>x.id!==id);save(p.id);view.draft=null}};render();break;
+    case'delentry':view.sheet='confirm';view.confirm={text:'Удалить эту запись?',run:()=>{const id=view.draft.id;p.expenses=(p.expenses||[]).filter(x=>x.id!==id);p.incomes=(p.incomes||[]).filter(x=>x.id!==id);p.cashless=(p.cashless||[]).filter(x=>x.id!==id);save(p.id);view.draft=null}};render();break;
     case'confirmyes':{const r=view.confirm.run;view.sheet=null;r();render();break}
     case'closesheet':view.sheet=null;render();break;
     case'newexp':openDraft('exp');break;
     case'newinc':openDraft('inc');break;
+    case'newbn':openDraft('bn');break;
+    case'tabcash':view.tab='cash';render();break;
+    case'tabbn':view.tab='bn';render();break;
+    case'taxes':view.sheet='taxes';render();break;
     case'export':exportXlsx(p);break;
     case'backup':shareFile(`Расходы-копия-${ru(today())}.json`,new Blob([JSON.stringify({app:'ledger',v:1,projects:P})]),'application/json').catch(()=>toast('Не удалось сохранить копию'));break;
     case'restore':document.getElementById('restore').click();break;
@@ -282,11 +332,11 @@ $app.addEventListener('click',e=>{
   }
 });
 $app.addEventListener('focusin',e=>{const f=e.target.dataset?.f;if(!f||!view.draft||f==='date')return;
-  if(view.showPad||(view.focus!==f&&['title','party'].includes(f))){view.showPad=false;view.focus=f;render()}});
+  if(view.showPad||(view.focus!==f&&['title','party','dept'].includes(f))){view.showPad=false;view.focus=f;render()}});
 $app.addEventListener('input',e=>{const f=e.target.dataset?.f;if(!f||!view.draft)return;view.draft[f]=e.target.value;
   if(f==='date'){if(!e.target.value)view.draft.date=today();render()}
-  else if(['title','party'].includes(f)){view.focus=f;render()}
-  else{const ex=$app.querySelector('.expr');if(ex&&!/[+\-×÷]/.test(view.draft.expr)){const amt=evalExpr(view.draft.expr),tot=total({...view.draft,price:amt||null});ex.textContent=tot!==amt&&amt?'Итого '+money(tot):''}}});
+  else if(['title','party','dept'].includes(f)){view.focus=f;render()}
+  else if(view.draft.kind!=='bn'){const ex=$app.querySelector('.expr');if(ex&&!/[+\-×÷]/.test(view.draft.expr)){const amt=evalExpr(view.draft.expr),tot=total({...view.draft,price:amt||null});ex.textContent=tot!==amt&&amt?'Итого '+money(tot):''}}});
 $app.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.tagName==='INPUT'){e.target.blur();view.focus=null;if(view.draft)render()}});
 document.addEventListener('keydown',e=>{if(!view.draft||!view.showPad||e.target.tagName==='INPUT')return;
   const m={'/':'÷','*':'×','-':'−','+':'+','.':',',',':',','Backspace':'⌫'};const k=/^\d$/.test(e.key)?e.key:m[e.key];

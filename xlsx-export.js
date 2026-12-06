@@ -28,6 +28,11 @@
     });
   }
 
+  const TAXES = ['СЗ 6%', 'ИП 9%', 'ИП 10%', 'ИП 11%', 'ИП 12%', 'ИП 9% + НДС 5%', 'ИП 10% + НДС 5%', 'ИП 11% + НДС 5%', 'ИП 12% + НДС 5%'];
+  const taxRate = t => { const m = /(\d+)%/.exec(t || ''); return m ? +m[1] / 100 : null; };
+  const grossOf = (net, t) => net / (1 - (taxRate(t) || 0)) * (/НДС/.test(t || '') ? 1.05 : 1);
+  root.TAXES = TAXES; root.taxRate = taxRate; root.grossOf = grossOf;
+
   async function buildReport(parts, p, JSZip, today) {
     const R = {}, S = {};
     const put = (map, r, c, v) => ((map[r] = map[r] || {})[c] = v);
@@ -88,16 +93,45 @@
       S[r].H = d ? { n: serial(d) } : { e: true }; S[r].I = d ? { n: byDay[d] } : { e: true };
     }
 
+    // Безнал: rows from 5; Сводка K4:N25 by department, K29:N39 by tax type
+    const B = {}, TAXES = root.TAXES;
+    const cl = [...(p.cashless || [])].sort((a, b) => (a.date || '').localeCompare(b.date || '') || (a.t || 0) - (b.t || 0));
+    let bNet = 0, bGross = 0; const dep = [], depNet = {}, depGross = {}, txNet = {}, txGross = {};
+    cl.slice(0, 996).forEach((x, i) => {
+      const r = 5 + i, net = num(x.net), rate = taxRate(x.tax), gross = net == null ? null : grossOf(net, x.tax);
+      B[r] = { B: T(x.dept), C: N(net), D: rate == null ? { e: true } : { n: rate }, E: N(gross), F: T(x.tax), G: T(x.link), H: T(x.phone), I: T(x.note) };
+      bNet += net || 0; bGross += gross || 0;
+      if (x.dept) { if (!(x.dept in depNet)) { dep.push(x.dept); depNet[x.dept] = 0; depGross[x.dept] = 0 } depNet[x.dept] += net || 0; depGross[x.dept] += gross || 0 }
+      if (x.tax) { txNet[x.tax] = (txNet[x.tax] || 0) + (net || 0); txGross[x.tax] = (txGross[x.tax] || 0) + (gross || 0) }
+    });
+    B[4] = { C: { n: bNet }, E: { n: bGross } };
+    let dN = 0, dG = 0, share = 0;
+    for (let i = 0; i < 20; i++) {
+      const r = 4 + i, d = dep[i]; S[r] = S[r] || {};
+      if (d) { dN += depNet[d]; dG += depGross[d]; const sh = bGross ? depGross[d] / bGross : null; share += sh || 0;
+        Object.assign(S[r], { K: { s: d }, L: { n: depNet[d] }, M: { n: depGross[d] }, N: sh == null ? { e: true } : { n: sh } }) }
+      else Object.assign(S[r], { K: { e: true }, L: { e: true }, M: { e: true }, N: { e: true } });
+    }
+    const n24 = bGross ? (bGross - dG) / bGross : 0;
+    Object.assign(S[24], { L: { n: bNet - dN }, M: { n: bGross - dG }, N: { n: n24 } });
+    Object.assign(S[25], { L: { n: bNet }, M: { n: bGross }, N: { n: share + n24 } });
+    let tN = 0, tG = 0;
+    TAXES.forEach((t, i) => { const r = 29 + i, a = txNet[t] || 0, g = txGross[t] || 0; tN += a; tG += g;
+      S[r] = Object.assign(S[r] || {}, { L: { n: a }, M: { n: g }, N: { n: g - a } }) });
+    S[38] = Object.assign(S[38] || {}, { L: { n: bNet - tN }, M: { n: bGross - tG }, N: { n: (bGross - tG) - (bNet - tN) } });
+    S[39] = Object.assign(S[39] || {}, { L: { n: bNet }, M: { n: bGross }, N: { n: bGross - bNet } });
+
     const zip = new JSZip();
     for (const path in parts) {
       let x = parts[path];
       if (path === 'xl/worksheets/sheet1.xml') x = editSheet(x, R);
       if (path === 'xl/worksheets/sheet4.xml') x = editSheet(x, S);
+      if (path === 'xl/worksheets/sheet3.xml') x = editSheet(x, B);
       zip.file(path, x);
     }
     return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE', compressionOptions: { level: 6 },
       mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
   }
   root.buildReport = buildReport;
-  if (typeof module !== 'undefined') module.exports = { buildReport };
+  if (typeof module !== 'undefined') module.exports = { buildReport, TAXES, grossOf };
 })(typeof window !== 'undefined' ? window : globalThis);
