@@ -347,6 +347,7 @@ $app.addEventListener('change',async e=>{if(e.target.id!=='restore'||!e.target.f
     for(const k in d.projects){const r=d.projects[k];if(!P[k]||(r.upd||0)>(P[k].upd||0)){P[k]=r;n++}}persistLocal();render();toast('Восстановлено проектов: '+n)}
   catch(err){toast('Это не файл резервной копии')}});
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+if('serviceWorker' in navigator){const had=!!navigator.serviceWorker.controller;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had&&!view.draft)location.reload()})}
 render();
 }
 </script>
