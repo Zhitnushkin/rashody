@@ -95,6 +95,13 @@ h2{font-size:14px;font-weight:600;color:var(--mute);margin:18px 4px 6px}
 .ah{border-bottom:1px solid var(--line);padding:10px 14px}.ah:last-child{border-bottom:0}.ah.on{background:color-mix(in srgb,var(--acc) 7%,transparent)}
 .ahh{display:flex;gap:10px;align-items:flex-start}.ahh .t{flex:1;border:0;background:none;text-align:left;padding:0;cursor:pointer}.ahh .a{font-weight:600;white-space:nowrap}
 .ahs{display:flex;gap:10px;margin-top:8px;flex-wrap:wrap}.stp{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:2px 4px;background:var(--bg);border-radius:12px;padding:6px;flex:1;min-width:130px}.stp span{grid-column:1/-1;font-size:13px;color:var(--mute);text-align:center}.stp .ib{width:38px;height:38px;font-size:20px}.stp b{min-width:26px;text-align:center}
+.qv{min-width:44px;height:38px;border:1px dashed var(--mute);border-radius:10px;background:none;font-weight:600;font-size:17px;cursor:pointer;padding:0 6px}
+.wheelbox{position:relative;height:220px;margin:6px 0 12px}
+.wheel{height:220px;overflow-y:auto;scroll-snap-type:y mandatory;scrollbar-width:none;-webkit-overflow-scrolling:touch;mask-image:linear-gradient(transparent,#000 35%,#000 65%,transparent)}
+.wheel::-webkit-scrollbar{display:none}
+.wheel div{height:44px;line-height:44px;text-align:center;font-size:24px;scroll-snap-align:center}
+.wheel .pad{height:88px;scroll-snap-align:none}
+.wheelbox::before{content:"";position:absolute;left:0;right:0;top:88px;height:44px;border-radius:10px;background:color-mix(in srgb,var(--acc) 14%,transparent);pointer-events:none}
 .empty{text-align:center;padding:40px 20px;color:var(--mute)}
 .note{font-size:13px;color:var(--mute);text-align:center;margin:16px 0}
 @media (prefers-reduced-motion:no-preference){.sheet .box{animation:up .18s ease-out}@keyframes up{from{transform:translateY(30px);opacity:.6}}}
@@ -208,7 +215,7 @@ function renderAh(p){
   const tot=ahTotal(p), used=p.ahch.filter(x=>num(x.qty));
   const body=`${segHtml()}<div class="kpis" style="grid-template-columns:1fr"><div class="kpi"><span>Итого аренда АХЧ</span><b>${money(tot)}</b></div></div>
    <p class="small muted" style="margin:0 4px 10px">${tot?'При выгрузке попадёт в «Отчёт» строкой «Аренда АХЧ»: 1 × '+money(tot)+', категория «Аренда АХЧ».':'Укажите количество у нужных позиций — сумма попадёт в «Отчёт» строкой «Аренда АХЧ».'}</p>
-   <div class="list" style="margin-top:4px">${p.ahch.map(x=>{const st=(k,lab,min)=>`<div class="stp"><span>${lab}</span><button class="ib" data-aq="${esc(x.id)}" data-key="${k}" data-d="-1" data-min="${min}" aria-label="${lab}: меньше">−</button><b>${esc(num(x[k])||0)}</b><button class="ib" data-aq="${esc(x.id)}" data-key="${k}" data-d="1" aria-label="${lab}: больше">+</button></div>`;
+   <div class="list" style="margin-top:4px">${p.ahch.map(x=>{const st=(k,lab,min)=>`<div class="stp"><span>${lab}</span><button class="ib" data-aq="${esc(x.id)}" data-key="${k}" data-d="-1" data-min="${min}" aria-label="${lab}: меньше">−</button>${k==='qty'?`<button class="qv" data-wheel="${esc(x.id)}" aria-label="Кол-во: выбрать">${esc(num(x[k])||0)}</button>`:`<b>${esc(num(x[k])||0)}</b>`}<button class="ib" data-aq="${esc(x.id)}" data-key="${k}" data-d="1" aria-label="${lab}: больше">+</button></div>`;
      return `<div class="ah ${ahSum(x)?'on':''}"><div class="ahh"><button class="t" data-ahedit="${esc(x.id)}"><div>${esc(x.name||'Без названия')}</div><div class="small muted">${money(x.price)} за ед. за период</div></button><div class="a">${ahSum(x)?money(ahSum(x)):''}</div></div>
      <div class="ahs">${st('periods','Периодов',1)}${st('qty','Кол-во',0)}</div></div>`}).join('')}</div>
    <details class="small muted" style="margin:14px 4px"><summary style="cursor:pointer;padding:8px 0">Поставить одинаковый период всем позициям</summary><div style="display:flex;gap:8px;margin-top:8px"><input id="ah-all" inputmode="numeric" placeholder="периодов" style="flex:1;font-size:16px;text-align:center;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:10px"><button class="btn" data-act="ahall">Применить</button></div></details>`;
@@ -301,11 +308,22 @@ function sheetHtml(){
     <label class="field"><span>Наименование</span><input id="ah-name" value="${esc(x.name)}" placeholder="Например, шатёр"></label>
     <div class="btns" style="grid-template-columns:1fr 1fr 1fr;margin:0"><label class="field"><span>Периодов</span><input id="ah-per" inputmode="decimal" value="${esc(x.periods??'')}"></label><label class="field"><span>Цена за ед.</span><input id="ah-price" inputmode="decimal" value="${esc(x.price??'')}"></label><label class="field"><span>Кол-во ед.</span><input id="ah-qty" inputmode="decimal" value="${esc(x.qty??'')}"></label></div>
     <div class="btns"><button class="btn main ${view.ahId?'':'wide'}" data-act="ahsave">Сохранить</button>${view.ahId?'<button class="btn danger" data-act="ahdel">Удалить</button>':''}</div></div></div>`}
+  if(s==='wheel'){const x=(p.ahch||[]).find(i=>i.id===view.ahId);if(!x)return'';
+    return `<div class="sheet" data-act="closesheet"><div class="box"><h3>${esc(x.name)}: количество</h3>
+    <div class="wheelbox"><div class="wheel" id="wheel"><div class="pad"></div>${Array.from({length:301},(_,i)=>`<div>${i}</div>`).join('')}<div class="pad"></div></div></div>
+    <label class="field"><span>Или введите числом</span><input id="wheel-in" inputmode="numeric" value="${esc(num(x.qty)||0)}"></label>
+    <div class="btns"><button class="btn" data-act="closesheet">Отмена</button><button class="btn main" data-act="wheelok">Готово</button></div></div></div>`}
   if(s==='confirm') return `<div class="sheet" data-act="closesheet"><div class="box"><h3>${esc(view.confirm.text)}</h3><div class="btns"><button class="btn" data-act="closesheet">Отмена</button><button class="btn danger" data-act="confirmyes">Удалить</button></div></div></div>`;
   return '';
 }
 
 /* ---------- actions ---------- */
+function initWheel(){const w=document.getElementById('wheel'),inp=document.getElementById('wheel-in');if(!w)return;
+  const H=44,setTo=v=>{w.scrollTop=Math.min(300,Math.max(0,Math.round(v)))*H};setTo(num(inp.value)||0);
+  let tm;w.addEventListener('scroll',()=>{clearTimeout(tm);tm=setTimeout(()=>{if(document.activeElement!==inp)inp.value=Math.round(w.scrollTop/H)},60)});
+  inp.addEventListener('input',()=>{const v=num(inp.value.replace(',','.'));if(v!=null&&v<=300)setTo(v)});
+  inp.addEventListener('focus',()=>inp.select());
+  w.addEventListener('click',e=>{const d=e.target.closest('.wheel div:not(.pad)');if(d){w.scrollTo({top:+d.textContent*H,behavior:'smooth'});inp.value=d.textContent}})}
 function openDraft(kind,x){if(kind==='bn'){view.draft=x?{link:'',phone:'',note:'',dept:'',tax:'',...x,kind,expr:String(x.net??'').replace('.',','),date:x.date||today()}:{kind,expr:'',dept:'',tax:'',date:today(),link:'',phone:'',note:''};view.showPad=!x;view.focus=null;render();window.scrollTo(0,0);return}
   view.draft=x?{...x,kind,expr:String(kind==='inc'?x.amount:x.price??'').replace('.',',')}:{kind,expr:'',title:'',cat:'',qty:'',date:today(),hours:'',rate:'',party:'',comment:'',receipt:false};
   if(x)view.draft.receipt=!!x.receipt; view.showPad=!x; view.focus=null; render(); window.scrollTo(0,0)}
@@ -327,7 +345,7 @@ async function exportXlsx(p){
   }catch(e){ if(e&&e.code==='declined')return; toast('Не получилось выгрузить: '+(e&&(e.message||e.code)||'ошибка')) }
 }
 $app.addEventListener('click',e=>{
-  const t=e.target.closest('[data-aq],[data-act],[data-open],[data-edit],[data-k],[data-cat],[data-tax],[data-pick],[data-aq],[data-ahedit]');if(!t)return;
+  const t=e.target.closest('[data-wheel],[data-aq],[data-act],[data-open],[data-edit],[data-k],[data-cat],[data-tax],[data-pick],[data-aq],[data-ahedit]');if(!t)return;
   if(t.classList.contains('sheet')&&e.target!==t)return;
   const p=P[view.pid],a=t.dataset.act;
   if(t.dataset.open){view.tab='cash';view.name='project';view.pid=t.dataset.open;render();window.scrollTo(0,0);return}
@@ -339,6 +357,7 @@ $app.addEventListener('click',e=>{
     else{const last=d.expr.split(/[+\-×÷]/).pop();if(last.length<10)d.expr+=k}
     view.focus=null;render();return}
   if(t.dataset.aq){const x=p.ahch.find(i=>i.id===t.dataset.aq),k=t.dataset.key||'qty';if(x){x[k]=Math.max(+(t.dataset.min||0),(num(x[k])||0)+(+t.dataset.d));save(p.id);const y=window.scrollY;render();window.scrollTo(0,y)}return}
+  if(t.dataset.wheel){view.ahId=t.dataset.wheel;view.sheet='wheel';const y=window.scrollY;render();window.scrollTo(0,y);initWheel();return}
   if(t.dataset.ahedit){view.ahId=t.dataset.ahedit;view.sheet='ahitem';render();return}
   if(t.dataset.tax!=null){view.draft.tax=t.dataset.tax;view.sheet=null;render();return}
   if(t.dataset.cat!=null){view.draft.cat=t.dataset.cat;view.sheet=null;render();return}
@@ -362,7 +381,7 @@ $app.addEventListener('click',e=>{
     case'delp':view.sheet='confirm';view.confirm={text:`Удалить проект «${p.name}» со всеми записями?`,run:()=>{delete P[p.id];persistLocal();view.name='home';view.pid=null}};render();break;
     case'delentry':view.sheet='confirm';view.confirm={text:'Удалить эту запись?',run:()=>{const id=view.draft.id;p.expenses=(p.expenses||[]).filter(x=>x.id!==id);p.incomes=(p.incomes||[]).filter(x=>x.id!==id);p.cashless=(p.cashless||[]).filter(x=>x.id!==id);save(p.id);view.draft=null}};render();break;
     case'confirmyes':{const r=view.confirm.run;view.sheet=null;r();render();break}
-    case'closesheet':view.sheet=null;render();break;
+    case'closesheet':{view.sheet=null;const y=window.scrollY;render();window.scrollTo(0,y);break}
     case'newexp':openDraft('exp');break;
     case'newinc':openDraft('inc');break;
     case'newbn':openDraft('bn');break;
@@ -373,6 +392,7 @@ $app.addEventListener('click',e=>{
     case'ahsave':{const g=id=>document.getElementById(id).value.trim(),nn=v=>num(v.replace(',','.'));const name=g('ah-name');if(!name){toast('Введите наименование');return}
       const v={name,periods:nn(g('ah-per')),price:nn(g('ah-price')),qty:nn(g('ah-qty'))};
       if(view.ahId)Object.assign(p.ahch.find(i=>i.id===view.ahId),v);else p.ahch.push({id:uid(),...v});save(p.id);view.sheet=null;render();break}
+    case'wheelok':{const v=num(String(document.getElementById('wheel-in').value).replace(',','.'));const x=p.ahch.find(i=>i.id===view.ahId);if(x){x.qty=v==null?0:Math.max(0,v);save(p.id)}view.sheet=null;const y=window.scrollY;render();window.scrollTo(0,y);break}
     case'ahdel':p.ahch=p.ahch.filter(i=>i.id!==view.ahId);save(p.id);view.sheet=null;render();break;
     case'ahall':{const n=num(document.getElementById('ah-all').value.replace(',','.'));if(n==null){toast('Введите число периодов');return}p.ahch.forEach(i=>i.periods=n);save(p.id);render();toast('Периодов у всех позиций: '+n);break}
     case'taxes':view.sheet='taxes';render();break;
