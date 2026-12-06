@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1">
+<title>Расходы по проектам</title>
+<meta name="theme-color" content="#000000">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Расходы">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<style>
+/* VOICE: быстрый, как кассовый блокнот администратора — ничего лишнего
+   IDEA: карманный журнал расходов: сумма крупно, поля списком, кнопка «Сохранить»
+   PICTURE: экран ввода с крупной оранжевой суммой и цифровой клавиатурой
+   COLOUR and TYPE: тёмный фон, оранжевая сумма (как на скриншотах пользователя), системный шрифт iOS
+   LAYOUT: одна колонка на телефон, до 560px по центру на компьютере */
+:root{color-scheme:light dark;
+ --bg:light-dark(#f4f4f6,#000);--card:light-dark(#fff,#111214);--line:light-dark(#e2e2e6,#2a2b2e);
+ --ink:light-dark(#111,#f2f2f2);--mute:light-dark(#6c6c72,#8e8e93);--acc:#d9620f;--acc2:#b85a1f;
+ --pad:light-dark(#e6ebf1,#13202c);--padline:light-dark(#cfd7e0,#22384a);--ok:light-dark(#18864b,#34c26f);--bad:#e0453a}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.4 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif;overflow-x:clip}
+#app{max-width:560px;margin:0 auto;min-height:100%;display:flex;flex-direction:column;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+header{display:flex;align-items:center;gap:8px;padding:14px 16px 10px;position:sticky;top:0;background:var(--bg);z-index:5;border-bottom:1px solid var(--line)}
+header h1{flex:1;margin:0;font-size:19px;font-weight:650;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ib{width:44px;height:44px;border-radius:22px;border:0;background:var(--card);color:var(--ink);font-size:20px;display:grid;place-items:center;cursor:pointer;flex:none}
+.ib.ghost{background:none}
+button{font:inherit;color:inherit}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+main{flex:1;padding:12px 16px 120px}
+.muted{color:var(--mute)}.small{font-size:14px}
+.big{font-size:clamp(44px,15vw,76px);font-weight:400;letter-spacing:-1px;text-align:center;color:var(--acc);line-height:1.05;padding:18px 8px 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+.big.inc{color:var(--ok)}
+.expr{text-align:center;color:var(--mute);font-size:15px;min-height:22px}
+.rows{border-top:1px solid var(--line);margin-top:10px}
+.row{display:flex;align-items:center;gap:10px;min-height:56px;border-bottom:1px solid var(--line);position:relative}
+.row label{flex:none;width:118px;font-size:17px}
+.row input,.row .val{flex:1;border:0;background:none;font-size:17px;text-align:right;color:var(--ink);padding:14px 0;width:100%}
+.row input::placeholder{color:var(--mute)}
+.row input:focus-visible{outline:none}.row:focus-within{border-bottom-color:var(--acc)}
+.row .val{color:var(--mute);cursor:pointer}.row .val.set{color:var(--ink)}
+.row .chev{color:var(--mute);font-size:20px}
+.row input[type=date]{position:absolute;inset:0;opacity:0;width:100%}
+.two{display:flex;gap:8px;flex:1;align-items:center}.two input{text-align:center;background:var(--card);border-radius:10px;padding:10px 4px}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:8px 0;scrollbar-width:none}
+.chip{flex:none;border:1px solid var(--line);background:var(--card);border-radius:18px;padding:7px 13px;font-size:15px;cursor:pointer;white-space:nowrap}
+.chip.on{border-color:var(--acc);color:var(--acc)}
+.bar{position:fixed;left:0;right:0;bottom:0;z-index:10;background:var(--bg);padding:10px 16px calc(10px + env(safe-area-inset-bottom))}
+.bar .in{max-width:528px;margin:0 auto;display:flex;gap:12px;align-items:center}
+.save{flex:1;height:56px;border:0;border-radius:28px;background:var(--acc2);color:#fff;font-size:20px;font-weight:500;cursor:pointer}
+.save.inc{background:var(--ok)}
+.save:disabled{opacity:.45}
+.rc{width:56px;height:56px;border-radius:28px;border:2px solid var(--line);background:var(--card);display:grid;place-items:center;cursor:pointer;flex:none}
+.rc.on{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 18%,var(--card))}
+.rc svg{width:28px;height:28px}
+.pad{display:grid;grid-template-columns:repeat(4,1fr);background:var(--pad);margin:0 -16px}
+.pad button{height:58px;border:0;border-right:1px solid var(--padline);border-bottom:1px solid var(--padline);background:none;font-size:26px;font-weight:300;cursor:pointer}
+.pad button.op{color:var(--acc);font-size:24px}
+.pad button:active{background:var(--padline)}
+.kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:4px 0 12px}
+.kpi{background:var(--card);border-radius:14px;padding:10px 12px}
+.kpi b{display:block;font-size:19px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kpi span{font-size:13px;color:var(--mute)}
+.list{background:var(--card);border-radius:14px;overflow:hidden;margin-bottom:14px}
+.item{display:flex;gap:12px;align-items:center;padding:12px 14px;border-bottom:1px solid var(--line);cursor:pointer;width:100%;text-align:left;border-left:0;border-right:0;border-top:0;background:none}
+.item:last-child{border-bottom:0}
+.item .t{flex:1}.item .t div:first-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.item .a{font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:500}
+.dot{width:9px;height:9px;border-radius:5px;flex:none;background:var(--bad)}.dot.ok{background:var(--ok)}
+h2{font-size:14px;font-weight:600;color:var(--mute);margin:18px 4px 6px}
+.btns{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:6px 0 14px}
+.btn{min-height:48px;border-radius:14px;border:1px solid var(--line);background:var(--card);font-size:16px;cursor:pointer;padding:10px}
+.btn.main{background:var(--acc2);color:#fff;border-color:var(--acc2)}
+.btn.wide{grid-column:1/-1}
+.btn.danger{color:var(--bad)}
+.field{display:block;margin:10px 0}.field span{display:block;font-size:14px;color:var(--mute);margin:0 0 4px 4px}
+.field input{width:100%;font-size:17px;padding:13px 14px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+.sheet{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center}
+.sheet .box{background:var(--bg);width:100%;max-width:560px;border-radius:18px 18px 0 0;padding:16px 16px calc(20px + env(safe-area-inset-bottom));max-height:80vh;overflow:auto}
+.sheet h3{margin:4px 4px 12px;font-size:18px}
+.toast{position:fixed;left:50%;bottom:calc(96px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:15px;z-index:30;max-width:90vw;text-align:center}
+.empty{text-align:center;padding:40px 20px;color:var(--mute)}
+.note{font-size:13px;color:var(--mute);text-align:center;margin:16px 0}
+@media (prefers-reduced-motion:no-preference){.sheet .box{animation:up .18s ease-out}@keyframes up{from{transform:translateY(30px);opacity:.6}}}
+</style>
+</head>
+<body>
+<div id="app"><header><h1>Расходы по проектам</h1></header><main><div class="empty">Загрузка…</div></main></div>
+<script src="jszip.min.js"></script>
+<script src="xlsx-export.js"></script>
+<script>
+{
+const DEF_CATS=['Техника','АХЧ и расходники','Аренда АХЧ','Буфет','Такси','Персонал','Прочее'];
+const LS='ledger.v1';
+const $app=document.getElementById('app');
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad2=n=>String(n).padStart(2,'0');
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+pad2(d.getMonth()+1)+'-'+pad2(d.getDate())};
+const shift=(iso,k)=>{const [y,m,d]=iso.split('-').map(Number);const t=new Date(y,m-1,d+k);return t.getFullYear()+'-'+pad2(t.getMonth()+1)+'-'+pad2(t.getDate())};
+const ru=iso=>{if(!iso)return'';const [y,m,d]=iso.split('-');return d+'.'+m+'.'+y};
+const dayName=iso=>iso===today()?'Сегодня':iso===shift(today(),-1)?'Вчера':ru(iso);
+const money=n=>new Intl.NumberFormat('ru-RU',{maximumFractionDigits:2}).format(Math.round((+n||0)*100)/100)+' ₽';
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const num=v=>(v===''||v==null||isNaN(+v))?null:+v;
+const total=x=>{const k=num(x.qty)??1,p=num(x.price),h=num(x.hours),r=num(x.rate);return (p!=null?k*p:0)+(h!=null&&r!=null?k*h*r:0)};
+
+let P={}; // projects by id
+try{P=JSON.parse(localStorage.getItem(LS)||'{}')}catch(e){}
+const view={name:'home',pid:null,draft:null,sheet:null,showPad:true,arch:false};
+
+/* ---------- storage (только на устройстве) ---------- */
+function persistLocal(){try{localStorage.setItem(LS,JSON.stringify(P))}catch(e){toast('Не удалось сохранить: память браузера заполнена')}}
+function save(id){P[id].upd=Date.now();persistLocal()}
+try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
+async function shareFile(name,blob,type){
+  const file=new File([blob],name,{type});
+  if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:name})}catch(e){if(e.name!=='AbortError')throw e}return}
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},4000);
+}
+/* ---------- helpers ---------- */
+function toast(t){const e=document.createElement('div');e.className='toast';e.textContent=t;document.body.appendChild(e);setTimeout(()=>e.remove(),2600)}
+function stats(p){const spent=(p.expenses||[]).reduce((s,x)=>s+total(x),0),got=(p.incomes||[]).reduce((s,x)=>s+(num(x.amount)||0),0);
+  const norc=(p.expenses||[]).filter(x=>!x.receipt).length;return{spent,got,rest:got-spent,norc}}
+function evalExpr(s){ if(!s)return 0; const t=s.replace(/,/g,'.').match(/(\d*\.?\d+|\d+\.|[+\-×÷])/g)||[];
+  const nums=[],ops=[];let cur=null;
+  for(const tok of t){ if(/[+\-×÷]/.test(tok)){ops.push(tok)} else nums.push(parseFloat(tok)) }
+  if(nums.length===0)return 0; while(ops.length>=nums.length)ops.pop();
+  const a=[nums[0]],o=[];for(let i=0;i<ops.length;i++){const op=ops[i],n=nums[i+1];
+    if(op==='×')a[a.length-1]*=n;else if(op==='÷')a[a.length-1]=n?a[a.length-1]/n:0;else{o.push(op);a.push(n)}}
+  return Math.round(a.reduce((s,v,i)=>i?(o[i-1]==='+'?s+v:s-v):v,0)*100)/100 }
+function recent(p,field){const seen=new Set(),out=[];const all=Object.values(P).flatMap(q=>q.expenses||[]);
+  [...(p.expenses||[]),...all].sort((a,b)=>(b.t||0)-(a.t||0)).forEach(x=>{const v=(x[field]||'').trim();if(v&&!seen.has(v)){seen.add(v);out.push(v)}});return out}
+
+/* ---------- views ---------- */
+function render(){
+  const v=view, p=P[v.pid];
+  if(v.draft) return renderEntry(p);
+  if(v.name==='project'&&p) return renderProject(p);
+  if(v.name==='edit') return renderEditProject(p);
+  renderHome();
+}
+function shell(title,left,right,body,bar=''){
+  $app.innerHTML=`<header>${left||'<span class="ib ghost"></span>'}<h1>${esc(title)}</h1>${right||'<span class="ib ghost"></span>'}</header><main>${body}</main>${bar}`+(view.sheet?sheetHtml():'');
+}
+function renderHome(){
+  const list=Object.values(P).sort((a,b)=>(b.upd||0)-(a.upd||0));
+  const act=list.filter(p=>!p.archived),arch=list.filter(p=>p.archived);
+  const card=p=>{const s=stats(p);return `<button class="item" data-open="${esc(p.id)}"><div class="t"><div>${esc(p.name)}</div><div class="small muted">Потрачено ${money(s.spent)} · ${(p.expenses||[]).length} записей</div></div><div class="a" style="color:${s.rest<0?'var(--bad)':'var(--ok)'}">${money(s.rest)}</div></button>`};
+  shell('Проекты','',`<button class="ib" data-act="newp" aria-label="Новый проект">＋</button>`,
+   (act.length?`<div class="list">${act.map(card).join('')}</div>`:`<div class="empty">Проектов пока нет.<br>Создайте первый, например «ЦУМ».</div>`)+
+   `<div class="btns"><button class="btn main wide" data-act="newp">Новый проект</button></div>`+
+   (arch.length?`<h2><button class="chip" data-act="arch">${view.arch?'Скрыть':'Показать'} архив (${arch.length})</button></h2>${view.arch?`<div class="list">${arch.map(card).join('')}</div>`:''}`:'')+
+   `<div class="btns"><button class="btn" data-act="backup">Резервная копия</button><button class="btn" data-act="restore">Восстановить</button></div><input type="file" id="restore" accept=".json,application/json" hidden><p class="note">Работает без интернета. Данные хранятся только на этом телефоне — время от времени сохраняйте резервную копию.</p>`);
+}
+function renderProject(p){
+  const s=stats(p);
+  const items=[...(p.expenses||[]).map(x=>({...x,k:'exp'})),...(p.incomes||[]).map(x=>({...x,k:'inc'}))].sort((a,b)=>b.date.localeCompare(a.date)||(b.t||0)-(a.t||0));
+  const groups={};items.forEach(x=>(groups[x.date]=groups[x.date]||[]).push(x));
+  const body=`<div class="kpis"><div class="kpi"><span>Получено</span><b>${money(s.got)}</b></div><div class="kpi"><span>Потрачено</span><b>${money(s.spent)}</b></div><div class="kpi"><span>${s.rest<0?'Перерасход':'Остаток'}</span><b style="color:${s.rest<0?'var(--bad)':'var(--ok)'}">${money(Math.abs(s.rest))}</b></div></div>
+   <div class="btns"><button class="btn" data-act="newinc">＋ Поступление</button><button class="btn" data-act="export">Выгрузить в Excel</button></div>
+   ${s.norc?`<p class="small muted" style="margin:0 4px 8px"><span class="dot" style="display:inline-block"></span> Без чека: ${s.norc}</p>`:''}
+   ${items.length?Object.keys(groups).map(d=>`<h2>${esc(dayName(d))}</h2><div class="list">${groups[d].map(x=>x.k==='exp'?
+     `<button class="item" data-edit="${esc(x.id)}"><span class="dot ${x.receipt?'ok':''}" title="${x.receipt?'Чек есть':'Без чека'}"></span><div class="t"><div>${esc(x.title||x.cat||'Без названия')}</div><div class="small muted">${esc([x.cat,num(x.qty)!=null?x.qty+' × '+money(x.price):'',x.party].filter(Boolean).join(' · '))}</div></div><div class="a">−${money(total(x))}</div></button>`:
+     `<button class="item" data-edit="${esc(x.id)}"><span class="dot ok" style="background:none"></span><div class="t"><div>${esc(x.comment||'Поступление')}</div><div class="small muted">Поступление</div></div><div class="a" style="color:var(--ok)">+${money(x.amount)}</div></button>`).join('')}</div>`).join('')
+     :`<div class="empty">Записей пока нет. Нажмите «Добавить расход».</div>`}`;
+  shell(p.name,`<button class="ib" data-act="home" aria-label="Назад">‹</button>`,`<button class="ib" data-act="editp" aria-label="Настройки проекта">⋯</button>`,body,
+   `<div class="bar"><div class="in"><button class="save" data-act="newexp">Добавить расход</button></div></div>`);
+}
+function renderEditProject(p){
+  const isNew=!p; const d=p||{name:'',resp:localStorage.getItem('ledger.resp')||'',cats:DEF_CATS};
+  shell(isNew?'Новый проект':'Настройки проекта',`<button class="ib" data-act="${isNew?'home':'back'}" aria-label="Назад">‹</button>`,'',
+   `<label class="field"><span>Название проекта</span><input id="f-name" value="${esc(d.name)}" placeholder="Например, ЦУМ" autocomplete="off"></label>
+    <label class="field"><span>Ответственный</span><input id="f-resp" value="${esc(d.resp||'')}" placeholder="Имя"></label>
+    <label class="field"><span>Категории (через запятую, до 20) — попадут в «Сводку»</span><input id="f-cats" value="${esc((d.cats||DEF_CATS).join(', '))}"></label>
+    <div class="btns"><button class="btn main wide" data-act="savep">${isNew?'Создать':'Сохранить'}</button>
+    ${isNew?'':`<button class="btn" data-act="archp">${p.archived?'Вернуть из архива':'В архив'}</button><button class="btn danger" data-act="delp">Удалить проект</button>`}</div>`);
+  if(isNew) setTimeout(()=>document.getElementById('f-name')?.focus(),50);
+}
+function renderEntry(p){
+  const d=view.draft, inc=d.kind==='inc', amt=evalExpr(d.expr);
+  const tot=inc?amt:total({...d,price:amt||null});
+  const hasOp=/[+\-×÷]/.test(d.expr);
+  const titleChips=!inc&&view.focus==='title'?recent(p,'title').filter(t=>!d.title||t.toLowerCase().includes(d.title.toLowerCase())&&t!==d.title).slice(0,10):[];
+  const partyChips=!inc&&view.focus==='party'?recent(p,'party').filter(t=>!d.party||t.toLowerCase().includes(d.party.toLowerCase())&&t!==d.party).slice(0,10):[];
+  const chips=(arr,f)=>arr.length?`<div class="chips">${arr.map(t=>`<button class="chip" data-pick="${f}" data-v="${esc(t)}">${esc(t)}</button>`).join('')}</div>`:'';
+  const row=(lab,inner)=>`<div class="row"><label>${lab}</label>${inner}</div>`;
+  const body=`<div class="big ${inc?'inc':''}" data-act="pad">${inc?'+':'−'}${money(amt).replace(' ₽','')} ₽</div>
+   <div class="expr">${hasOp?esc(d.expr):(!inc&&tot!==amt&&amt?'Итого '+money(tot):'')}</div>
+   <div class="rows">
+   ${inc?'':row('Статья',`<input id="e-title" data-f="title" value="${esc(d.title)}" placeholder="Что купили / оплатили" autocomplete="off">`)+chips(titleChips,'title')}
+   ${inc?'':row('Категория',`<span class="val ${d.cat?'set':''}" data-act="cats">${esc(d.cat||'Выбрать')}</span><span class="chev">›</span>`)}
+   ${inc?'':row('Кол-во',`<input data-f="qty" inputmode="decimal" value="${esc(d.qty)}" placeholder="1">`)}
+   ${row('Дата',`<span class="val set">${esc(dayName(d.date))}</span><span class="chev">›</span><input type="date" data-f="date" value="${esc(d.date)}">`)}
+   ${inc?'':row('Переработка',`<div class="two"><input data-f="hours" inputmode="decimal" value="${esc(d.hours)}" placeholder="часы"><span class="muted">×</span><input data-f="rate" inputmode="decimal" value="${esc(d.rate)}" placeholder="₽/час"></div>`)}
+   ${inc?'':row('Контрагент',`<input data-f="party" value="${esc(d.party)}" placeholder="Кому платили" autocomplete="off">`)+chips(partyChips,'party')}
+   ${row('Комментарий',`<input data-f="comment" value="${esc(d.comment)}" placeholder="${inc?'Например, аванс':'Необязательно'}">`)}
+   </div>
+   ${d.id?`<div class="btns" style="margin-top:16px"><button class="btn danger wide" data-act="delentry">Удалить запись</button></div>`:''}
+   ${view.showPad?`<div style="height:300px"></div>`:''}`;
+  const padHtml=view.showPad?`<div class="pad">${['7','8','9','÷','4','5','6','×','1','2','3','−',',','0','⌫','+'].map(k=>`<button data-k="${k}" class="${'÷×−+'.includes(k)?'op':''}" aria-label="${k==='⌫'?'Стереть':k}">${k}</button>`).join('')}</div>`:'';
+  shell(d.id?(inc?'Поступление':'Расход'):(inc?'Новое поступление':'Новый расход'),`<button class="ib" data-act="cancel" aria-label="Закрыть">✕</button>`,'',body,
+   `<div class="bar"><div class="in" style="flex-direction:column;gap:0;align-items:stretch">${padHtml}<div style="display:flex;gap:12px;align-items:center;padding-top:10px">
+   ${inc?'':`<button class="rc ${d.receipt?'on':''}" data-act="rc" aria-pressed="${!!d.receipt}" aria-label="Чек"><svg viewBox="0 0 24 24" fill="none" stroke="${d.receipt?'var(--ok)':'var(--mute)'}" stroke-width="1.7"><path d="M6 3h12v18l-2-1.3-2 1.3-2-1.3-2 1.3-2-1.3L6 21z"/><path d="M9 8h6M9 12h6M9 16h3"/></svg></button>`}
+   <button class="save ${inc?'inc':''}" data-act="saveentry" ${amt>0||(!inc&&tot>0)?'':'disabled'}>${inc?'Сохранить':(d.receipt?'Сохранить · с чеком':'Сохранить')}</button></div></div></div>`);
+  if(view.focus){const el=$app.querySelector(`[data-f="${view.focus}"]`);if(el){el.focus();const l=el.value.length;try{el.setSelectionRange(l,l)}catch(e){}}}
+}
+function sheetHtml(){
+  const p=P[view.pid],s=view.sheet;
+  if(s==='cats') return `<div class="sheet" data-act="closesheet"><div class="box"><h3>Категория</h3><div class="list">${(p.cats||DEF_CATS).map(c=>`<button class="item" data-cat="${esc(c)}"><div class="t">${esc(c)}</div>${view.draft.cat===c?'<span style="color:var(--acc)">✓</span>':''}</button>`).join('')}<button class="item" data-cat=""><div class="t muted">Без категории</div></button></div></div></div>`;
+  if(s==='confirm') return `<div class="sheet" data-act="closesheet"><div class="box"><h3>${esc(view.confirm.text)}</h3><div class="btns"><button class="btn" data-act="closesheet">Отмена</button><button class="btn danger" data-act="confirmyes">Удалить</button></div></div></div>`;
+  return '';
+}
+
+/* ---------- actions ---------- */
+function openDraft(kind,x){view.draft=x?{...x,kind,expr:String(kind==='inc'?x.amount:x.price??'').replace('.',',')}:{kind,expr:'',title:'',cat:'',qty:'',date:today(),hours:'',rate:'',party:'',comment:'',receipt:false};
+  if(x)view.draft.receipt=!!x.receipt; view.showPad=!x; view.focus=null; render(); window.scrollTo(0,0)}
+function saveEntry(){
+  const p=P[view.pid],d=view.draft,amt=evalExpr(d.expr),t=Date.now();
+  if(d.kind==='inc'){const x={id:d.id||uid(),date:d.date,amount:amt,comment:d.comment.trim(),t:d.t||t};p.incomes=(p.incomes||[]).filter(i=>i.id!==x.id).concat(x)}
+  else{const x={id:d.id||uid(),title:d.title.trim(),cat:d.cat,qty:num(String(d.qty).replace(',','.')),price:amt||null,date:d.date,hours:num(String(d.hours).replace(',','.')),rate:num(String(d.rate).replace(',','.')),party:d.party.trim(),comment:d.comment.trim(),receipt:!!d.receipt,t:d.t||t};
+    p.expenses=(p.expenses||[]).filter(i=>i.id!==x.id).concat(x)}
+  save(p.id); view.draft=null; render(); toast('Сохранено');
+}
+async function exportXlsx(p){
+  try{
+    toast('Готовлю Excel…');
+    const tpl=window.__tpl||(window.__tpl=await (await fetch('template.json')).json());
+    const bytes=await buildReport(tpl,p,JSZip,today());
+    const name=`Отчёт ${p.name.replace(/[\\/:*?"<>|]/g,' ').trim()} ${ru(today())}.xlsx`;
+    await shareFile(name,new Blob([bytes]),'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+  }catch(e){ if(e&&e.code==='declined')return; toast('Не получилось выгрузить: '+(e&&(e.message||e.code)||'ошибка')) }
+}
+$app.addEventListener('click',e=>{
+  const t=e.target.closest('[data-act],[data-open],[data-edit],[data-k],[data-cat],[data-pick]');if(!t)return;
+  if(t.classList.contains('sheet')&&e.target!==t)return;
+  const p=P[view.pid],a=t.dataset.act;
+  if(t.dataset.open){view.name='project';view.pid=t.dataset.open;render();window.scrollTo(0,0);return}
+  if(t.dataset.edit){const id=t.dataset.edit,x=(p.expenses||[]).find(i=>i.id===id);if(x)openDraft('exp',x);else{const y=(p.incomes||[]).find(i=>i.id===id);if(y)openDraft('inc',y)}return}
+  if(t.dataset.k!=null){const k=t.dataset.k,d=view.draft;
+    if(k==='⌫')d.expr=d.expr.slice(0,-1);
+    else if('÷×−+'.includes(k)){const op=k==='−'?'-':k;if(!d.expr)return;d.expr=/[+\-×÷]$/.test(d.expr)?d.expr.slice(0,-1)+op:d.expr+op}
+    else if(k===','){const last=d.expr.split(/[+\-×÷]/).pop();if(!last.includes(','))d.expr+=(last?'':'0')+','}
+    else{const last=d.expr.split(/[+\-×÷]/).pop();if(last.length<10)d.expr+=k}
+    view.focus=null;render();return}
+  if(t.dataset.cat!=null){view.draft.cat=t.dataset.cat;view.sheet=null;render();return}
+  if(t.dataset.pick){const f=t.dataset.pick,v=t.dataset.v,d=view.draft;d[f]=v;
+    if(f==='title'){const prev=Object.values(P).flatMap(q=>q.expenses||[]).filter(x=>x.title===v).sort((a,b)=>b.t-a.t)[0];
+      if(prev){if(!d.cat&&p.cats.includes(prev.cat))d.cat=prev.cat;if(!d.party)d.party=prev.party||'';if(!d.expr&&prev.price)d.expr=String(prev.price).replace('.',',');if(!d.rate&&prev.rate)d.rate=prev.rate}}
+    view.focus=null;render();return}
+  switch(a){
+    case'home':view.name='home';view.pid=null;render();break;
+    case'back':view.name='project';render();break;
+    case'arch':view.arch=!view.arch;render();break;
+    case'newp':view.name='edit';view.pid=null;render();break;
+    case'editp':view.name='edit';render();break;
+    case'savep':{const name=document.getElementById('f-name').value.trim();if(!name){toast('Введите название проекта');return}
+      const resp=document.getElementById('f-resp').value.trim(),cats=document.getElementById('f-cats').value.split(/[,;\n]/).map(s=>s.trim()).filter(Boolean).slice(0,20);
+      try{localStorage.setItem('ledger.resp',resp)}catch(e){}
+      if(p){Object.assign(p,{name,resp,cats:cats.length?cats:DEF_CATS})}else{const id='p-'+uid();P[id]={id,name,resp,cats:cats.length?cats:DEF_CATS,expenses:[],incomes:[],created:Date.now()};view.pid=id}
+      save(view.pid);view.name='project';render();break}
+    case'archp':p.archived=!p.archived;save(p.id);view.name='home';render();break;
+    case'delp':view.sheet='confirm';view.confirm={text:`Удалить проект «${p.name}» со всеми записями?`,run:()=>{delete P[p.id];persistLocal();view.name='home';view.pid=null}};render();break;
+    case'delentry':view.sheet='confirm';view.confirm={text:'Удалить эту запись?',run:()=>{const id=view.draft.id;p.expenses=(p.expenses||[]).filter(x=>x.id!==id);p.incomes=(p.incomes||[]).filter(x=>x.id!==id);save(p.id);view.draft=null}};render();break;
+    case'confirmyes':{const r=view.confirm.run;view.sheet=null;r();render();break}
+    case'closesheet':view.sheet=null;render();break;
+    case'newexp':openDraft('exp');break;
+    case'newinc':openDraft('inc');break;
+    case'export':exportXlsx(p);break;
+    case'backup':shareFile(`Расходы-копия-${ru(today())}.json`,new Blob([JSON.stringify({app:'ledger',v:1,projects:P})]),'application/json').catch(()=>toast('Не удалось сохранить копию'));break;
+    case'restore':document.getElementById('restore').click();break;
+    case'cancel':view.draft=null;render();break;
+    case'pad':view.showPad=true;view.focus=null;document.activeElement?.blur();render();break;
+    case'cats':view.sheet='cats';render();break;
+    case'rc':view.draft.receipt=!view.draft.receipt;render();break;
+    case'saveentry':saveEntry();break;
+  }
+});
+$app.addEventListener('focusin',e=>{const f=e.target.dataset?.f;if(!f||!view.draft||f==='date')return;
+  if(view.showPad||(view.focus!==f&&['title','party'].includes(f))){view.showPad=false;view.focus=f;render()}});
+$app.addEventListener('input',e=>{const f=e.target.dataset?.f;if(!f||!view.draft)return;view.draft[f]=e.target.value;
+  if(f==='date'){if(!e.target.value)view.draft.date=today();render()}
+  else if(['title','party'].includes(f)){view.focus=f;render()}
+  else{const ex=$app.querySelector('.expr');if(ex&&!/[+\-×÷]/.test(view.draft.expr)){const amt=evalExpr(view.draft.expr),tot=total({...view.draft,price:amt||null});ex.textContent=tot!==amt&&amt?'Итого '+money(tot):''}}});
+$app.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.tagName==='INPUT'){e.target.blur();view.focus=null;if(view.draft)render()}});
+document.addEventListener('keydown',e=>{if(!view.draft||!view.showPad||e.target.tagName==='INPUT')return;
+  const m={'/':'÷','*':'×','-':'−','+':'+','.':',',',':',','Backspace':'⌫'};const k=/^\d$/.test(e.key)?e.key:m[e.key];
+  if(k){$app.querySelector(`[data-k="${k}"]`)?.click();e.preventDefault()} else if(e.key==='Enter'){saveEntry()}});
+
+$app.addEventListener('change',async e=>{if(e.target.id!=='restore'||!e.target.files[0])return;
+  try{const d=JSON.parse(await e.target.files[0].text());if(!d.projects)throw 0;let n=0;
+    for(const k in d.projects){const r=d.projects[k];if(!P[k]||(r.upd||0)>(P[k].upd||0)){P[k]=r;n++}}persistLocal();render();toast('Восстановлено проектов: '+n)}
+  catch(err){toast('Это не файл резервной копии')}});
+if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+render();
+}
+</script>
+</body>
+</html>
