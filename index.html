@@ -56,7 +56,7 @@ main{flex:1;padding:12px 16px 120px}
 .save{flex:1;height:56px;border:0;border-radius:28px;background:var(--acc2);color:#fff;font-size:20px;font-weight:500;cursor:pointer}
 .save.inc{background:var(--ok)}
 .save:disabled{opacity:.45}
-.rc{width:56px;height:56px;border-radius:28px;border:2px solid var(--line);background:var(--card);display:grid;place-items:center;cursor:pointer;flex:none}
+.rc{height:56px;padding:0 16px 0 12px;border-radius:28px;border:2px solid var(--line);background:var(--card);display:flex;gap:6px;align-items:center;cursor:pointer;flex:none;font-size:17px;color:var(--mute)}.rc.on{color:var(--ok)}
 .rc.on{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 18%,var(--card))}
 .rc svg{width:28px;height:28px}
 .pad{display:grid;grid-template-columns:repeat(4,1fr);background:var(--pad);margin:0 -16px}
@@ -80,6 +80,8 @@ h2{font-size:14px;font-weight:600;color:var(--mute);margin:18px 4px 6px}
 .btn.main{background:var(--acc2);color:#fff;border-color:var(--acc2)}
 .btn.wide{grid-column:1/-1}
 .btn.danger{color:var(--bad)}
+.btn.inc{background:light-dark(#e3f6ea,#123322);border-color:light-dark(#9fdcb5,#1f6a3d);color:light-dark(#137a40,#5fdc93);font-weight:600}
+.btn.xl{background:light-dark(#e6f2ea,#102a1b);border-color:light-dark(#a6d3b6,#1d5434);color:light-dark(#116b37,#62d08f);font-weight:600}
 .field{display:block;margin:10px 0}.field span{display:block;font-size:14px;color:var(--mute);margin:0 0 4px 4px}
 .field input{width:100%;font-size:17px;padding:13px 14px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
 .sheet{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center}
@@ -168,7 +170,7 @@ function renderProject(p){
   const items=[...(p.expenses||[]).map(x=>({...x,k:'exp'})),...(p.incomes||[]).map(x=>({...x,k:'inc'}))].sort((a,b)=>b.date.localeCompare(a.date)||(b.t||0)-(a.t||0));
   const groups={};items.forEach(x=>(groups[x.date]=groups[x.date]||[]).push(x));
   const body=`${segHtml()}<div class="kpis"><div class="kpi"><span>Получено</span><b>${money(s.got)}</b></div><div class="kpi"><span>Потрачено</span><b>${money(s.spent)}</b></div><div class="kpi"><span>${s.rest<0?'Перерасход':'Остаток'}</span><b style="color:${s.rest<0?'var(--bad)':'var(--ok)'}">${money(Math.abs(s.rest))}</b></div></div>
-   <div class="btns"><button class="btn" data-act="newinc">＋ Поступление</button><button class="btn" data-act="export">Выгрузить в Excel</button></div>
+   <div class="btns"><button class="btn inc wide" data-act="newinc">＋ Поступление</button></div>
    ${s.norc?`<p class="small muted" style="margin:0 4px 8px"><span class="dot" style="display:inline-block"></span> Без чека: ${s.norc}</p>`:''}
    ${items.length?Object.keys(groups).map(d=>`<h2>${esc(dayName(d))}</h2><div class="list">${groups[d].map(x=>x.k==='exp'?
      `<button class="item" data-edit="${esc(x.id)}"><span class="dot ${x.receipt?'ok':''}" title="${x.receipt?'Чек есть':'Без чека'}"></span><div class="t"><div>${esc(x.title||x.cat||'Без названия')}</div><div class="small muted">${esc([x.cat,num(x.qty)!=null?x.qty+' × '+money(x.price):'',x.party].filter(Boolean).join(' · '))}</div></div><div class="a">−${money(total(x))}</div></button>`:
@@ -182,7 +184,6 @@ function renderBnList(p){
   const L=p.cashless||[];const net=L.reduce((a,x)=>a+(num(x.net)||0),0),gr=L.reduce((a,x)=>a+gross(x),0);
   const groups={};[...L].sort((a,b)=>(b.date||'').localeCompare(a.date||'')||(b.t||0)-(a.t||0)).forEach(x=>{const k=x.dept||'Без департамента';(groups[k]=groups[k]||[]).push(x)});
   const body=`${segHtml()}<div class="kpis"><div class="kpi"><span>Без налогов</span><b>${money(net)}</b></div><div class="kpi"><span>С налогами</span><b>${money(gr)}</b></div><div class="kpi"><span>Налоги</span><b>${money(gr-net)}</b></div></div>
-   <div class="btns"><button class="btn wide" data-act="export">Выгрузить в Excel</button></div>
    ${L.length?Object.keys(groups).map(g=>`<h2>${esc(g)} · ${money(groups[g].reduce((a,x)=>a+gross(x),0))}</h2><div class="list">${groups[g].map(x=>
      `<button class="item" data-edit="${esc(x.id)}"><div class="t"><div>${esc(x.note||x.dept||'Без описания')}</div><div class="small muted">${esc([x.tax||'Налог не выбран',x.date?ru(x.date):'',x.phone].filter(Boolean).join(' · '))}</div></div><div class="a" style="text-align:right">${money(gross(x))}<div class="small muted">${money(x.net)} без нал.</div></div></button>`).join('')}</div>`).join('')
      :`<div class="empty">Безнала пока нет. Нажмите «Добавить безнал».</div>`}`;
@@ -196,7 +197,7 @@ function renderEditProject(p){
     <label class="field"><span>Ответственный</span><input id="f-resp" value="${esc(d.resp||'')}" placeholder="Имя"></label>
     <label class="field"><span>Категории (через запятую, до 20) — попадут в «Сводку»</span><input id="f-cats" value="${esc((d.cats||DEF_CATS).join(', '))}"></label>
     <div class="btns"><button class="btn main wide" data-act="savep">${isNew?'Создать':'Сохранить'}</button>
-    ${isNew?'':`<button class="btn" data-act="archp">${p.archived?'Вернуть из архива':'В архив'}</button><button class="btn danger" data-act="delp">Удалить проект</button>`}</div>`);
+    ${isNew?'':`<button class="btn xl wide" data-act="export">Выгрузить в Excel</button><button class="btn" data-act="archp">${p.archived?'Вернуть из архива':'В архив'}</button><button class="btn danger" data-act="delp">Удалить проект</button>`}</div>`);
   if(isNew) setTimeout(()=>document.getElementById('f-name')?.focus(),50);
 }
 function renderEntry(p){
@@ -224,8 +225,8 @@ function renderEntry(p){
   const padHtml=view.showPad?`<div class="pad">${['7','8','9','÷','4','5','6','×','1','2','3','−',',','0','⌫','+'].map(k=>`<button data-k="${k}" class="${'÷×−+'.includes(k)?'op':''}" aria-label="${k==='⌫'?'Стереть':k}">${k}</button>`).join('')}</div>`:'';
   shell(d.id?(inc?'Поступление':'Расход'):(inc?'Новое поступление':'Новый расход'),`<button class="ib" data-act="cancel" aria-label="Закрыть">✕</button>`,'',body,
    `<div class="bar"><div class="in" style="flex-direction:column;gap:0;align-items:stretch">${padHtml}<div style="display:flex;gap:12px;align-items:center;padding-top:10px">
-   ${inc?'':`<button class="rc ${d.receipt?'on':''}" data-act="rc" aria-pressed="${!!d.receipt}" aria-label="Чек"><svg viewBox="0 0 24 24" fill="none" stroke="${d.receipt?'var(--ok)':'var(--mute)'}" stroke-width="1.7"><path d="M6 3h12v18l-2-1.3-2 1.3-2-1.3-2 1.3-2-1.3L6 21z"/><path d="M9 8h6M9 12h6M9 16h3"/></svg></button>`}
-   <button class="save ${inc?'inc':''}" data-act="saveentry" ${amt>0||(!inc&&tot>0)?'':'disabled'}>${inc?'Сохранить':(d.receipt?'Сохранить · с чеком':'Сохранить')}</button></div></div></div>`);
+   ${inc?'':`<button class="rc ${d.receipt?'on':''}" data-act="rc" aria-pressed="${!!d.receipt}" aria-label="Чек: ${d.receipt?'есть':'нет'}"><svg viewBox="0 0 24 24" fill="none" stroke="${d.receipt?'var(--ok)':'var(--mute)'}" stroke-width="1.7"><path d="M6 3h12v18l-2-1.3-2 1.3-2-1.3-2 1.3-2-1.3L6 21z"/><path d="M9 8h6M9 12h6M9 16h3"/></svg>${d.receipt?'Чек ✓':'Чек'}</button>`}
+   <button class="save ${inc?'inc':''}" data-act="saveentry" ${amt>0||(!inc&&tot>0)?'':'disabled'}>Сохранить</button></div></div></div>`);
   if(view.focus){const el=$app.querySelector(`[data-f="${view.focus}"]`);if(el){el.focus();const l=el.value.length;try{el.setSelectionRange(l,l)}catch(e){}}}
 }
 function renderBn(p){
