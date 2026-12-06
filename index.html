@@ -92,6 +92,9 @@ h2{font-size:14px;font-weight:600;color:var(--mute);margin:18px 4px 6px}
 .big.bn{color:light-dark(#2f6fd6,#5b9bff)}.save.bn{background:light-dark(#2f6fd6,#3a7be0)}
 .bk{display:flex;gap:10px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 10px 10px 14px;margin:0 0 12px;font-size:15px}.bk div{flex:1}.bk .btn{min-height:42px;padding:6px 12px;flex:none}
 .steps{margin:0 0 14px;padding-left:22px}.steps li{margin:6px 0}
+.ah{border-bottom:1px solid var(--line);padding:10px 14px}.ah:last-child{border-bottom:0}.ah.on{background:color-mix(in srgb,var(--acc) 7%,transparent)}
+.ahh{display:flex;gap:10px;align-items:flex-start}.ahh .t{flex:1;border:0;background:none;text-align:left;padding:0;cursor:pointer}.ahh .a{font-weight:600;white-space:nowrap}
+.ahs{display:flex;gap:10px;margin-top:8px;flex-wrap:wrap}.stp{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:2px 4px;background:var(--bg);border-radius:12px;padding:6px;flex:1;min-width:130px}.stp span{grid-column:1/-1;font-size:13px;color:var(--mute);text-align:center}.stp .ib{width:38px;height:38px;font-size:20px}.stp b{min-width:26px;text-align:center}
 .empty{text-align:center;padding:40px 20px;color:var(--mute)}
 .note{font-size:13px;color:var(--mute);text-align:center;margin:16px 0}
 @media (prefers-reduced-motion:no-preference){.sheet .box{animation:up .18s ease-out}@keyframes up{from{transform:translateY(30px);opacity:.6}}}
@@ -199,16 +202,16 @@ function renderProject(p){
   shell(p.name,`<button class="ib" data-act="home" aria-label="Назад">‹</button>`,`<button class="ib" data-act="editp" aria-label="Настройки проекта">⋯</button>`,body,
    `<div class="bar"><div class="in"><button class="save" data-act="newexp">Добавить расход</button></div></div>`);
 }
-function segHtml(){return `<div class="seg" role="tablist"><button class="${view.tab!=='bn'?'on':''}" data-act="tabcash" role="tab">Наличные</button><button class="${view.tab==='bn'?'on':''}" data-act="tabbn" role="tab">Безнал</button><button class="${view.tab==='ah'?'on':''}" data-act="tabah" role="tab">АХЧ</button></div>`}
+function segHtml(){return `<div class="seg" role="tablist"><button class="${view.tab!=='bn'&&view.tab!=='ah'?'on':''}" data-act="tabcash" role="tab">Наличные</button><button class="${view.tab==='bn'?'on':''}" data-act="tabbn" role="tab">Безнал</button><button class="${view.tab==='ah'?'on':''}" data-act="tabah" role="tab">АХЧ</button></div>`}
 function renderAh(p){
   if(!p.ahch){p.ahch=AHCH.map(([name,periods,price])=>({id:uid(),name,periods,price,qty:''}));save(p.id)}
   const tot=ahTotal(p), used=p.ahch.filter(x=>num(x.qty));
   const body=`${segHtml()}<div class="kpis" style="grid-template-columns:1fr"><div class="kpi"><span>Итого аренда АХЧ</span><b>${money(tot)}</b></div></div>
    <p class="small muted" style="margin:0 4px 10px">${tot?'При выгрузке попадёт в «Отчёт» строкой «Аренда АХЧ»: 1 × '+money(tot)+', категория «Аренда АХЧ».':'Укажите количество у нужных позиций — сумма попадёт в «Отчёт» строкой «Аренда АХЧ».'}</p>
-   <div class="row" style="border-top:1px solid var(--line)"><label style="width:auto;flex:1">Периодов для всех</label><input id="ah-all" inputmode="numeric" placeholder="напр. 3" style="max-width:110px;text-align:center;background:var(--card);border-radius:10px;padding:10px"><button class="btn" data-act="ahall" style="min-height:44px">Применить</button></div>
-   <div class="list" style="margin-top:12px">${p.ahch.map(x=>`<div class="item" style="cursor:default"><button class="t" data-ahedit="${esc(x.id)}" style="border:0;background:none;text-align:left;padding:0;cursor:pointer"><div>${esc(x.name||'Без названия')}</div><div class="small muted">${money(x.price)} × ${esc(x.periods||0)} пер.${ahSum(x)?' = <b style="color:var(--ink)">'+money(ahSum(x))+'</b>':''}</div></button>
-     <div style="display:flex;align-items:center;gap:4px;flex:none"><button class="ib" data-aq="${esc(x.id)}" data-d="-1" aria-label="Меньше" style="width:40px;height:40px">−</button><span style="min-width:30px;text-align:center;font-weight:600">${esc(num(x.qty)||0)}</span><button class="ib" data-aq="${esc(x.id)}" data-d="1" aria-label="Больше" style="width:40px;height:40px">+</button></div></div>`).join('')}</div>
-   ${used.length?'':''}`;
+   <div class="list" style="margin-top:4px">${p.ahch.map(x=>{const st=(k,lab,min)=>`<div class="stp"><span>${lab}</span><button class="ib" data-aq="${esc(x.id)}" data-key="${k}" data-d="-1" data-min="${min}" aria-label="${lab}: меньше">−</button><b>${esc(num(x[k])||0)}</b><button class="ib" data-aq="${esc(x.id)}" data-key="${k}" data-d="1" aria-label="${lab}: больше">+</button></div>`;
+     return `<div class="ah ${ahSum(x)?'on':''}"><div class="ahh"><button class="t" data-ahedit="${esc(x.id)}"><div>${esc(x.name||'Без названия')}</div><div class="small muted">${money(x.price)} за ед. за период</div></button><div class="a">${ahSum(x)?money(ahSum(x)):''}</div></div>
+     <div class="ahs">${st('periods','Периодов',1)}${st('qty','Кол-во',0)}</div></div>`}).join('')}</div>
+   <details class="small muted" style="margin:14px 4px"><summary style="cursor:pointer;padding:8px 0">Поставить одинаковый период всем позициям</summary><div style="display:flex;gap:8px;margin-top:8px"><input id="ah-all" inputmode="numeric" placeholder="периодов" style="flex:1;font-size:16px;text-align:center;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:10px"><button class="btn" data-act="ahall">Применить</button></div></details>`;
   shell(p.name,`<button class="ib" data-act="home" aria-label="Назад">‹</button>`,`<button class="ib" data-act="editp" aria-label="Настройки проекта">⋯</button>`,body,
    `<div class="bar"><div class="in"><button class="save" data-act="ahnew">Добавить позицию</button></div></div>`);
 }
@@ -324,7 +327,7 @@ async function exportXlsx(p){
   }catch(e){ if(e&&e.code==='declined')return; toast('Не получилось выгрузить: '+(e&&(e.message||e.code)||'ошибка')) }
 }
 $app.addEventListener('click',e=>{
-  const t=e.target.closest('[data-act],[data-open],[data-edit],[data-k],[data-cat],[data-tax],[data-pick],[data-aq],[data-ahedit]');if(!t)return;
+  const t=e.target.closest('[data-aq],[data-act],[data-open],[data-edit],[data-k],[data-cat],[data-tax],[data-pick],[data-aq],[data-ahedit]');if(!t)return;
   if(t.classList.contains('sheet')&&e.target!==t)return;
   const p=P[view.pid],a=t.dataset.act;
   if(t.dataset.open){view.tab='cash';view.name='project';view.pid=t.dataset.open;render();window.scrollTo(0,0);return}
@@ -335,7 +338,7 @@ $app.addEventListener('click',e=>{
     else if(k===','){const last=d.expr.split(/[+\-×÷]/).pop();if(!last.includes(','))d.expr+=(last?'':'0')+','}
     else{const last=d.expr.split(/[+\-×÷]/).pop();if(last.length<10)d.expr+=k}
     view.focus=null;render();return}
-  if(t.dataset.aq){const x=p.ahch.find(i=>i.id===t.dataset.aq);if(x){x.qty=Math.max(0,(num(x.qty)||0)+(+t.dataset.d));save(p.id);const y=window.scrollY;render();window.scrollTo(0,y)}return}
+  if(t.dataset.aq){const x=p.ahch.find(i=>i.id===t.dataset.aq),k=t.dataset.key||'qty';if(x){x[k]=Math.max(+(t.dataset.min||0),(num(x[k])||0)+(+t.dataset.d));save(p.id);const y=window.scrollY;render();window.scrollTo(0,y)}return}
   if(t.dataset.ahedit){view.ahId=t.dataset.ahedit;view.sheet='ahitem';render();return}
   if(t.dataset.tax!=null){view.draft.tax=t.dataset.tax;view.sheet=null;render();return}
   if(t.dataset.cat!=null){view.draft.cat=t.dataset.cat;view.sheet=null;render();return}
