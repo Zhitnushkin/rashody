@@ -31,7 +31,8 @@
   const TAXES = ['СЗ 6%', 'ИП 9%', 'ИП 10%', 'ИП 11%', 'ИП 12%', 'ИП 9% + НДС 5%', 'ИП 10% + НДС 5%', 'ИП 11% + НДС 5%', 'ИП 12% + НДС 5%'];
   const taxRate = t => { const m = /(\d+)%/.exec(t || ''); return m ? +m[1] / 100 : null; };
   const grossOf = (net, t) => net / (1 - (taxRate(t) || 0)) * (/НДС/.test(t || '') ? 1.05 : 1);
-  root.TAXES = TAXES; root.taxRate = taxRate; root.grossOf = grossOf;
+  const AHCH = [['Стол',1,350],['Рейл',1,600],['Скатерть',1,100],['Стул пластиковый',1,100],['Стул мягкий',1,300],['Рации',1,200],['Сетевой фильтр',1,100],['Удлинитель на катушке',1,300],['Отпариватель',1,1500],['Колонка',1,1000],['Тепловая пушка',1,350],['Свет палаточный',1,250],['Рейл',1,600],['Холодильник',1,2000],['Микроволновка',1,500]];
+  root.AHCH = AHCH; root.TAXES = TAXES; root.taxRate = taxRate; root.grossOf = grossOf;
 
   async function buildReport(parts, p, JSZip, today) {
     const R = {}, S = {};
@@ -42,9 +43,23 @@
 
     put(R, 2, 'C', T(p.name)); put(R, 2, 'F', { n: serial(today) }); put(R, 2, 'I', T(p.resp || ''));
 
-    const ex = [...(p.expenses || [])].sort((a, b) => (a.date + (a.t || 0)).localeCompare(b.date + (b.t || 0)) || (a.t || 0) - (b.t || 0));
+    // АХЧ: items to sheet АХЧ rows 5+, total goes to Отчёт as one line «Аренда АХЧ»
+    const A = {}; let aQty = 0, aSum = 0;
+    const items = (p.ahch || []).filter(x => x.name);
+    const lastRow = Math.max(19, 4 + items.length);
+    for (let r = 5; r <= Math.min(lastRow, 1000); r++) {
+      const x = items[r - 5];
+      if (x) {
+        const c = num(x.periods), d = num(x.price), e = num(x.qty), f = (c || 0) * (d || 0) * (e || 0);
+        A[r] = { B: { s: x.name }, C: N(c), D: N(d), E: N(e), F: { n: f } }; aQty += e || 0; aSum += f;
+      } else A[r] = { B: { e: true }, C: { e: true }, D: { e: true }, E: { e: true }, F: { e: true } };
+    }
+    A[4] = { E: { n: aQty }, F: { n: aSum } };
+    const ahchLine = aSum > 0 ? [{ title: 'Аренда АХЧ', date: today, qty: 1, price: aSum, cat: 'Аренда АХЧ', receipt: false, t: Infinity }] : [];
+    const ex = [...(p.expenses || [])].sort((a, b) => (a.date + (a.t || 0)).localeCompare(b.date + (b.t || 0)) || (a.t || 0) - (b.t || 0)).concat(ahchLine);
     let sumF = 0, sumI = 0, sumJ = 0, withRc = 0, noRc = 0;
-    const cats = (p.cats || []).filter(Boolean).slice(0, 20);
+    let cats = (p.cats || []).filter(Boolean).slice(0, 20);
+    if (ahchLine.length && !cats.includes('Аренда АХЧ') && cats.length < 20) cats = cats.concat('Аренда АХЧ');
     const byCat = {}, byCatRc = {}, byDay = {};
     ex.slice(0, 989).forEach((x, i) => {
       const r = 12 + i, q = num(x.qty), pr = num(x.price), h = num(x.hours), hr = num(x.rate);
@@ -127,6 +142,7 @@
       if (path === 'xl/worksheets/sheet1.xml') x = editSheet(x, R);
       if (path === 'xl/worksheets/sheet4.xml') x = editSheet(x, S);
       if (path === 'xl/worksheets/sheet3.xml') x = editSheet(x, B);
+      if (path === 'xl/worksheets/sheet2.xml') x = editSheet(x, A);
       zip.file(path, x);
     }
     return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE', compressionOptions: { level: 6 },

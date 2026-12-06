@@ -88,7 +88,7 @@ h2{font-size:14px;font-weight:600;color:var(--mute);margin:18px 4px 6px}
 .sheet .box{background:var(--bg);width:100%;max-width:560px;border-radius:18px 18px 0 0;padding:16px 16px calc(20px + env(safe-area-inset-bottom));max-height:80vh;overflow:auto}
 .sheet h3{margin:4px 4px 12px;font-size:18px}
 .toast{position:fixed;left:50%;bottom:calc(96px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:15px;z-index:30;max-width:90vw;text-align:center}
-.seg{display:grid;grid-template-columns:1fr 1fr;background:var(--card);border-radius:12px;padding:3px;margin:0 0 12px}.seg button{border:0;background:none;border-radius:9px;min-height:40px;font-size:16px;cursor:pointer;color:var(--mute)}.seg button.on{background:var(--line);color:var(--ink);font-weight:600}
+.seg{display:grid;grid-template-columns:1fr 1fr 1fr;background:var(--card);border-radius:12px;padding:3px;margin:0 0 12px}.seg button{border:0;background:none;border-radius:9px;min-height:40px;font-size:16px;cursor:pointer;color:var(--mute)}.seg button{color:var(--mute)}.seg button.on{background:var(--line);color:var(--ink);font-weight:600}
 .big.bn{color:light-dark(#2f6fd6,#5b9bff)}.save.bn{background:light-dark(#2f6fd6,#3a7be0)}
 .bk{display:flex;gap:10px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 10px 10px 14px;margin:0 0 12px;font-size:15px}.bk div{flex:1}.bk .btn{min-height:42px;padding:6px 12px;flex:none}
 .steps{margin:0 0 14px;padding-left:22px}.steps li{margin:6px 0}
@@ -116,6 +116,10 @@ const money=n=>new Intl.NumberFormat('ru-RU',{maximumFractionDigits:2}).format(M
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const num=v=>(v===''||v==null||isNaN(+v))?null:+v;
 const gross=x=>num(x.net)==null?0:grossOf(+x.net,x.tax);
+const ahSum=x=>(num(x.periods)||0)*(num(x.price)||0)*(num(x.qty)||0);
+const ahTotal=p=>(p.ahch||[]).reduce((a,x)=>a+ahSum(x),0);
+const fmtPhone=(v,live)=>{v=String(v||'');if(/^\s*\+(?!7)/.test(v))return v;let d=v.replace(/\D/g,'');if(/^\s*\+7/.test(v))d=d.slice(1);else if(d.length===11&&/^[78]/.test(d))d=d.slice(1);else if(live&&/^[78]/.test(d)&&!/^\s*\+/.test(v))return v;
+  if(!d)return '';if(d.length>10)return v;return '+7 ('+d.slice(0,3)+(d.length>=3?') ':'')+d.slice(3,6)+(d.length>6?'-'+d.slice(6,8):'')+(d.length>8?'-'+d.slice(8,10):'')};
 const total=x=>{const k=num(x.qty)??1,p=num(x.price),h=num(x.hours),r=num(x.rate);return (p!=null?k*p:0)+(h!=null&&r!=null?k*h*r:0)};
 
 let P={}; // projects by id
@@ -145,7 +149,7 @@ async function doBackup(){
 const agoText=t=>{if(!t)return'ещё не сохранялась';const m=Math.round((Date.now()-t)/60000);if(m<1)return'только что';if(m<60)return m+' мин назад';if(m<1440)return Math.round(m/60)+' ч назад';const d=new Date(t);return pad2(d.getDate())+'.'+pad2(d.getMonth()+1)+'.'+d.getFullYear()};
 /* ---------- helpers ---------- */
 function toast(t){const e=document.createElement('div');e.className='toast';e.textContent=t;document.body.appendChild(e);setTimeout(()=>e.remove(),2600)}
-function stats(p){const spent=(p.expenses||[]).reduce((s,x)=>s+total(x),0),got=(p.incomes||[]).reduce((s,x)=>s+(num(x.amount)||0),0);
+function stats(p){const spent=(p.expenses||[]).reduce((s,x)=>s+total(x),0)+ahTotal(p),got=(p.incomes||[]).reduce((s,x)=>s+(num(x.amount)||0),0);
   const norc=(p.expenses||[]).filter(x=>!x.receipt).length;return{spent,got,rest:got-spent,norc}}
 function evalExpr(s){ if(!s)return 0; const t=s.replace(/,/g,'.').match(/(\d*\.?\d+|\d+\.|[+\-×÷])/g)||[];
   const nums=[],ops=[];let cur=null;
@@ -181,10 +185,12 @@ function renderHome(){
 function renderProject(p){
   const s=stats(p);
   if(view.tab==='bn') return renderBnList(p);
+  if(view.tab==='ah') return renderAh(p);
   const items=[...(p.expenses||[]).map(x=>({...x,k:'exp'})),...(p.incomes||[]).map(x=>({...x,k:'inc'}))].sort((a,b)=>b.date.localeCompare(a.date)||(b.t||0)-(a.t||0));
   const groups={};items.forEach(x=>(groups[x.date]=groups[x.date]||[]).push(x));
   const body=`${segHtml()}<div class="kpis"><div class="kpi"><span>Получено</span><b>${money(s.got)}</b></div><div class="kpi"><span>Потрачено</span><b>${money(s.spent)}</b></div><div class="kpi"><span>${s.rest<0?'Перерасход':'Остаток'}</span><b style="color:${s.rest<0?'var(--bad)':'var(--ok)'}">${money(Math.abs(s.rest))}</b></div></div>
    <div class="btns"><button class="btn inc wide" data-act="newinc">＋ Поступление</button></div>
+   ${ahTotal(p)?`<p class="small muted" style="margin:0 4px 8px">В «Потрачено» входит аренда АХЧ: ${money(ahTotal(p))}</p>`:''}
    ${s.norc?`<p class="small muted" style="margin:0 4px 8px"><span class="dot" style="display:inline-block"></span> Без чека: ${s.norc}</p>`:''}
    ${items.length?Object.keys(groups).map(d=>`<h2>${esc(dayName(d))}</h2><div class="list">${groups[d].map(x=>x.k==='exp'?
      `<button class="item" data-edit="${esc(x.id)}"><span class="dot ${x.receipt?'ok':''}" title="${x.receipt?'Чек есть':'Без чека'}"></span><div class="t"><div>${esc(x.title||x.cat||'Без названия')}</div><div class="small muted">${esc([x.cat,num(x.qty)!=null?x.qty+' × '+money(x.price):'',x.party].filter(Boolean).join(' · '))}</div></div><div class="a">−${money(total(x))}</div></button>`:
@@ -193,7 +199,19 @@ function renderProject(p){
   shell(p.name,`<button class="ib" data-act="home" aria-label="Назад">‹</button>`,`<button class="ib" data-act="editp" aria-label="Настройки проекта">⋯</button>`,body,
    `<div class="bar"><div class="in"><button class="save" data-act="newexp">Добавить расход</button></div></div>`);
 }
-function segHtml(){return `<div class="seg" role="tablist"><button class="${view.tab!=='bn'?'on':''}" data-act="tabcash" role="tab">Наличные</button><button class="${view.tab==='bn'?'on':''}" data-act="tabbn" role="tab">Безнал</button></div>`}
+function segHtml(){return `<div class="seg" role="tablist"><button class="${view.tab!=='bn'?'on':''}" data-act="tabcash" role="tab">Наличные</button><button class="${view.tab==='bn'?'on':''}" data-act="tabbn" role="tab">Безнал</button><button class="${view.tab==='ah'?'on':''}" data-act="tabah" role="tab">АХЧ</button></div>`}
+function renderAh(p){
+  if(!p.ahch){p.ahch=AHCH.map(([name,periods,price])=>({id:uid(),name,periods,price,qty:''}));save(p.id)}
+  const tot=ahTotal(p), used=p.ahch.filter(x=>num(x.qty));
+  const body=`${segHtml()}<div class="kpis" style="grid-template-columns:1fr"><div class="kpi"><span>Итого аренда АХЧ</span><b>${money(tot)}</b></div></div>
+   <p class="small muted" style="margin:0 4px 10px">${tot?'При выгрузке попадёт в «Отчёт» строкой «Аренда АХЧ»: 1 × '+money(tot)+', категория «Аренда АХЧ».':'Укажите количество у нужных позиций — сумма попадёт в «Отчёт» строкой «Аренда АХЧ».'}</p>
+   <div class="row" style="border-top:1px solid var(--line)"><label style="width:auto;flex:1">Периодов для всех</label><input id="ah-all" inputmode="numeric" placeholder="напр. 3" style="max-width:110px;text-align:center;background:var(--card);border-radius:10px;padding:10px"><button class="btn" data-act="ahall" style="min-height:44px">Применить</button></div>
+   <div class="list" style="margin-top:12px">${p.ahch.map(x=>`<div class="item" style="cursor:default"><button class="t" data-ahedit="${esc(x.id)}" style="border:0;background:none;text-align:left;padding:0;cursor:pointer"><div>${esc(x.name||'Без названия')}</div><div class="small muted">${money(x.price)} × ${esc(x.periods||0)} пер.${ahSum(x)?' = <b style="color:var(--ink)">'+money(ahSum(x))+'</b>':''}</div></button>
+     <div style="display:flex;align-items:center;gap:4px;flex:none"><button class="ib" data-aq="${esc(x.id)}" data-d="-1" aria-label="Меньше" style="width:40px;height:40px">−</button><span style="min-width:30px;text-align:center;font-weight:600">${esc(num(x.qty)||0)}</span><button class="ib" data-aq="${esc(x.id)}" data-d="1" aria-label="Больше" style="width:40px;height:40px">+</button></div></div>`).join('')}</div>
+   ${used.length?'':''}`;
+  shell(p.name,`<button class="ib" data-act="home" aria-label="Назад">‹</button>`,`<button class="ib" data-act="editp" aria-label="Настройки проекта">⋯</button>`,body,
+   `<div class="bar"><div class="in"><button class="save" data-act="ahnew">Добавить позицию</button></div></div>`);
+}
 function renderBnList(p){
   const L=p.cashless||[];const net=L.reduce((a,x)=>a+(num(x.net)||0),0),gr=L.reduce((a,x)=>a+gross(x),0);
   const groups={};[...L].sort((a,b)=>(b.date||'').localeCompare(a.date||'')||(b.t||0)-(a.t||0)).forEach(x=>{const k=x.dept||'Без департамента';(groups[k]=groups[k]||[]).push(x)});
@@ -275,6 +293,11 @@ function sheetHtml(){
    <ol class="steps"><li>Нажмите «Сохранить копию» — сейчас или позже по напоминанию.</li><li>В меню выберите <b>«Сохранить в Файлы»</b>.</li><li>Выберите место, например <b>iCloud Drive</b>, и создайте папку «Расходы».</li><li>В следующие разы выбирайте ту же папку и нажимайте <b>«Заменить»</b> — там всегда будет одна актуальная копия.</li></ol>
    <p class="small muted" style="margin:0 4px 12px">Восстановить данные можно кнопкой «Восстановить» на главном экране.</p>
    <div class="btns"><button class="btn" data-act="bkok">Понятно</button><button class="btn inc" data-act="bkfirst">Сохранить копию</button></div></div></div>`;
+  if(s==='ahitem'){const x=(p.ahch||[]).find(i=>i.id===view.ahId)||{name:'',periods:1,price:'',qty:1};
+    return `<div class="sheet" data-act="closesheet"><div class="box"><h3>${view.ahId?'Позиция АХЧ':'Новая позиция АХЧ'}</h3>
+    <label class="field"><span>Наименование</span><input id="ah-name" value="${esc(x.name)}" placeholder="Например, шатёр"></label>
+    <div class="btns" style="grid-template-columns:1fr 1fr 1fr;margin:0"><label class="field"><span>Периодов</span><input id="ah-per" inputmode="decimal" value="${esc(x.periods??'')}"></label><label class="field"><span>Цена за ед.</span><input id="ah-price" inputmode="decimal" value="${esc(x.price??'')}"></label><label class="field"><span>Кол-во ед.</span><input id="ah-qty" inputmode="decimal" value="${esc(x.qty??'')}"></label></div>
+    <div class="btns"><button class="btn main ${view.ahId?'':'wide'}" data-act="ahsave">Сохранить</button>${view.ahId?'<button class="btn danger" data-act="ahdel">Удалить</button>':''}</div></div></div>`}
   if(s==='confirm') return `<div class="sheet" data-act="closesheet"><div class="box"><h3>${esc(view.confirm.text)}</h3><div class="btns"><button class="btn" data-act="closesheet">Отмена</button><button class="btn danger" data-act="confirmyes">Удалить</button></div></div></div>`;
   return '';
 }
@@ -285,7 +308,7 @@ function openDraft(kind,x){if(kind==='bn'){view.draft=x?{link:'',phone:'',note:'
   if(x)view.draft.receipt=!!x.receipt; view.showPad=!x; view.focus=null; render(); window.scrollTo(0,0)}
 function saveEntry(){
   const p=P[view.pid],d=view.draft,amt=evalExpr(d.expr),t=Date.now();
-  if(d.kind==='bn'){const x={id:d.id||uid(),dept:d.dept.trim(),net:amt,tax:d.tax,date:d.date,link:d.link.trim(),phone:d.phone.trim(),note:d.note.trim(),t:d.t||t};p.cashless=(p.cashless||[]).filter(i=>i.id!==x.id).concat(x)}
+  if(d.kind==='bn'){const x={id:d.id||uid(),dept:d.dept.trim(),net:amt,tax:d.tax,date:d.date,link:d.link.trim(),phone:fmtPhone(d.phone.trim(),false),note:d.note.trim(),t:d.t||t};p.cashless=(p.cashless||[]).filter(i=>i.id!==x.id).concat(x)}
   else if(d.kind==='inc'){const x={id:d.id||uid(),date:d.date,amount:amt,comment:d.comment.trim(),t:d.t||t};p.incomes=(p.incomes||[]).filter(i=>i.id!==x.id).concat(x)}
   else{const x={id:d.id||uid(),title:d.title.trim(),cat:d.cat,qty:num(String(d.qty).replace(',','.')),price:amt||null,date:d.date,hours:num(String(d.hours).replace(',','.')),rate:num(String(d.rate).replace(',','.')),party:d.party.trim(),comment:d.comment.trim(),receipt:!!d.receipt,t:d.t||t};
     p.expenses=(p.expenses||[]).filter(i=>i.id!==x.id).concat(x)}
@@ -301,7 +324,7 @@ async function exportXlsx(p){
   }catch(e){ if(e&&e.code==='declined')return; toast('Не получилось выгрузить: '+(e&&(e.message||e.code)||'ошибка')) }
 }
 $app.addEventListener('click',e=>{
-  const t=e.target.closest('[data-act],[data-open],[data-edit],[data-k],[data-cat],[data-tax],[data-pick]');if(!t)return;
+  const t=e.target.closest('[data-act],[data-open],[data-edit],[data-k],[data-cat],[data-tax],[data-pick],[data-aq],[data-ahedit]');if(!t)return;
   if(t.classList.contains('sheet')&&e.target!==t)return;
   const p=P[view.pid],a=t.dataset.act;
   if(t.dataset.open){view.tab='cash';view.name='project';view.pid=t.dataset.open;render();window.scrollTo(0,0);return}
@@ -312,6 +335,8 @@ $app.addEventListener('click',e=>{
     else if(k===','){const last=d.expr.split(/[+\-×÷]/).pop();if(!last.includes(','))d.expr+=(last?'':'0')+','}
     else{const last=d.expr.split(/[+\-×÷]/).pop();if(last.length<10)d.expr+=k}
     view.focus=null;render();return}
+  if(t.dataset.aq){const x=p.ahch.find(i=>i.id===t.dataset.aq);if(x){x.qty=Math.max(0,(num(x.qty)||0)+(+t.dataset.d));save(p.id);const y=window.scrollY;render();window.scrollTo(0,y)}return}
+  if(t.dataset.ahedit){view.ahId=t.dataset.ahedit;view.sheet='ahitem';render();return}
   if(t.dataset.tax!=null){view.draft.tax=t.dataset.tax;view.sheet=null;render();return}
   if(t.dataset.cat!=null){view.draft.cat=t.dataset.cat;view.sheet=null;render();return}
   if(t.dataset.pick){const f=t.dataset.pick,v=t.dataset.v,d=view.draft;d[f]=v;
@@ -340,6 +365,13 @@ $app.addEventListener('click',e=>{
     case'newbn':openDraft('bn');break;
     case'tabcash':view.tab='cash';render();break;
     case'tabbn':view.tab='bn';render();break;
+    case'tabah':view.tab='ah';render();break;
+    case'ahnew':view.ahId=null;view.sheet='ahitem';render();setTimeout(()=>document.getElementById('ah-name')?.focus(),50);break;
+    case'ahsave':{const g=id=>document.getElementById(id).value.trim(),nn=v=>num(v.replace(',','.'));const name=g('ah-name');if(!name){toast('Введите наименование');return}
+      const v={name,periods:nn(g('ah-per')),price:nn(g('ah-price')),qty:nn(g('ah-qty'))};
+      if(view.ahId)Object.assign(p.ahch.find(i=>i.id===view.ahId),v);else p.ahch.push({id:uid(),...v});save(p.id);view.sheet=null;render();break}
+    case'ahdel':p.ahch=p.ahch.filter(i=>i.id!==view.ahId);save(p.id);view.sheet=null;render();break;
+    case'ahall':{const n=num(document.getElementById('ah-all').value.replace(',','.'));if(n==null){toast('Введите число периодов');return}p.ahch.forEach(i=>i.periods=n);save(p.id);render();toast('Периодов у всех позиций: '+n);break}
     case'taxes':view.sheet='taxes';render();break;
     case'export':exportXlsx(p);break;
     case'backup':doBackup();break;
@@ -355,7 +387,9 @@ $app.addEventListener('click',e=>{
 });
 $app.addEventListener('focusin',e=>{const f=e.target.dataset?.f;if(!f||!view.draft||f==='date')return;
   if(view.showPad||(view.focus!==f&&['title','party','dept'].includes(f))){view.showPad=false;view.focus=f;render()}});
-$app.addEventListener('input',e=>{const f=e.target.dataset?.f;if(!f||!view.draft)return;view.draft[f]=e.target.value;
+$app.addEventListener('input',e=>{const f=e.target.dataset?.f;if(!f||!view.draft)return;
+  if(f==='phone'&&!/^delete/.test(e.inputType||'')){const v=fmtPhone(e.target.value,true);if(v!==e.target.value)e.target.value=v}
+  view.draft[f]=e.target.value;
   if(f==='date'){if(!e.target.value)view.draft.date=today();render()}
   else if(['title','party','dept'].includes(f)){view.focus=f;render()}
   else if(view.draft.kind!=='bn'){const ex=$app.querySelector('.expr');if(ex&&!/[+\-×÷]/.test(view.draft.expr)){const amt=evalExpr(view.draft.expr),tot=total({...view.draft,price:amt||null});ex.textContent=tot!==amt&&amt?'Итого '+money(tot):''}}});
@@ -364,6 +398,7 @@ document.addEventListener('keydown',e=>{if(!view.draft||!view.showPad||e.target.
   const m={'/':'÷','*':'×','-':'−','+':'+','.':',',',':',','Backspace':'⌫'};const k=/^\d$/.test(e.key)?e.key:m[e.key];
   if(k){$app.querySelector(`[data-k="${k}"]`)?.click();e.preventDefault()} else if(e.key==='Enter'){saveEntry()}});
 
+$app.addEventListener('change',e=>{if(e.target.dataset?.f==='phone'&&view.draft){e.target.value=fmtPhone(e.target.value,false);view.draft.phone=e.target.value}});
 $app.addEventListener('change',async e=>{if(e.target.id!=='restore'||!e.target.files[0])return;
   try{const d=JSON.parse(await e.target.files[0].text());if(!d.projects)throw 0;let n=0;
     for(const k in d.projects){const r=d.projects[k];if(!P[k]||(r.upd||0)>(P[k].upd||0)){P[k]=r;n++}}persistLocal();render();toast('Восстановлено проектов: '+n)}
