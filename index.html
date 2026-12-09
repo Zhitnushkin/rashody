@@ -169,7 +169,7 @@ h2{text-transform:none;letter-spacing:0}
 .drum-hl{position:absolute;left:10px;right:10px;top:50%;height:42px;transform:translateY(-50%);border-radius:14px;background:light-dark(rgba(255,255,255,.7),rgba(255,255,255,.1));border:1px solid var(--stroke);box-shadow:inset 0 1px 0 var(--hi)}
 .rocat{padding-bottom:0!important}.rocat h2{margin:14px 6px 6px}
 .roq{width:100%;box-sizing:border-box;font-size:16px;padding:11px 16px;border-radius:999px;border:1px solid var(--stroke);background:var(--glass);color:var(--ink);margin:4px 0 4px}
-.item.ro{gap:12px}.item.ro .cb{flex:none;width:24px;height:24px;border-radius:8px;border:2px solid var(--mute);display:grid;place-items:center;color:transparent;transition:all .15s}
+.item.ro{gap:0;padding:0;display:flex;align-items:stretch}.item.ro .rot{flex:1;min-width:0;display:flex;align-items:center;gap:12px;background:none;border:0;color:inherit;font:inherit;text-align:left;padding:12px 6px 12px 14px;cursor:pointer}.item.ro .rot .t{flex:1;min-width:0}.item.ro .roe{flex:none;width:46px;background:none;border:0;border-left:1px solid var(--line);color:var(--mute);display:grid;place-items:center;cursor:pointer}.item.ro .cb{flex:none;width:24px;height:24px;border-radius:8px;border:2px solid var(--mute);display:grid;place-items:center;color:transparent;transition:all .15s}
 .item.ro.on .cb{background:var(--acc);border-color:var(--acc);color:#fff}.item.ro.on{background:color-mix(in srgb,var(--acc) 14%,transparent)}
 .robar{position:sticky;bottom:0;display:grid;grid-template-columns:1fr 2fr;gap:10px;padding:12px 0 calc(16px + env(safe-area-inset-bottom));margin-top:10px;background:linear-gradient(transparent,var(--bg) 30%)}
 .robar .btn[disabled]{opacity:.5}
@@ -221,7 +221,7 @@ const bkSave=()=>{try{localStorage.setItem('ledger.bk',JSON.stringify(BK))}catch
 const lastChange=()=>+(localStorage.getItem('ledger.chg')||0);
 const needBackup=()=>Object.keys(P).length>0&&lastChange()>(BK.at||0)&&Date.now()-(BK.at||0)>BK_EVERY;
 async function doBackup(){
-  try{const ok=await shareFile('Расходы — резервная копия.json',new Blob([JSON.stringify({app:'ledger',v:1,at:Date.now(),projects:P})]),'application/json');
+  try{const ok=await shareFile('Расходы — резервная копия.json',new Blob([JSON.stringify({app:'ledger',v:1,at:Date.now(),projects:P,cat:CAT})]),'application/json');
     if(ok){BK.at=Date.now();bkSave();toast('Резервная копия сохранена');render()}}
   catch(e){toast('Не удалось сохранить копию')}
 }
@@ -288,9 +288,18 @@ const RORENT=[['Палатка',[['Палатка 2х2',2000],['Палатка 3
 ['Кухня',[['Холодильник',2000],['Холодильник барный',2000],['Морозильный ларь 290 л',1500],['Ледогенератор',1000],['Туристический холодильник',200],['Кулер для воды',500],['Термопот',600],['Чайник 1,7 л',200],['Кофеварка капельная',500],['Кофемашина Nespresso',1000],['Микроволновая печь',500]]],
 ['Авто',[['Домкрат подкатной 1 шт. (за день)',1500],['Домкрат подкатной 4 шт. (за день)',4000],['Инвертор автомобильный 500 W',500],['Стойка под автомобиль 4 шт.',1000],['Подкаты автомобильные',5000]]],
 ['Разное',[['Зонт актерский',150],['Зонт массовочный',70],['Зонт операторский классика',500],['Зонт операторский профи',600],['Мат 50х100',200],['Мат 100х100',250],['Фанера 1,5х1,5 м',75],['Маскировочная сеть 6,4х3,4 м',500],['Бак мусорный 110 л',400],['Бак мусорный 240 л',500],['Пепельница уличная',300],['Конус дорожный',50],['Лестница-трансформер 3,5 м',500],['Садовый пылесос',500],['Платформенная тележка',350],['Лопата штыковая',100],['Лопата совковая',100],['Лопата снеговая',100],['Ледокол',100],['Хлопушка',200]]]];
-const RO_FLAT=RORENT.flatMap(([g,L])=>L.map(([n,pr])=>({g,n,pr})));
+let CAT;try{CAT=JSON.parse(localStorage.getItem('ledger.cat'))}catch(e){}
+if(!CAT||!Array.isArray(CAT.items)){let k=0;CAT={at:0,items:RORENT.flatMap(([g,L])=>L.map(([n,pr])=>({id:'c'+(k++),g,n,pr})))}}
+function catSave(){CAT.at=Date.now();try{localStorage.setItem('ledger.cat',JSON.stringify(CAT));localStorage.setItem('ledger.chg',Date.now())}catch(e){}}
+function catGroups(){const o=[];CAT.items.forEach(z=>{let g=o.find(x=>x[0]===z.g);if(!g)o.push(g=[z.g,[]]);g[1].push(z)});return o}
+function catLink(){let ch=false;const by={};CAT.items.forEach(z=>{const k=z.n.trim().toLowerCase();if(!by[k])by[k]=z.id});
+  Object.values(P).forEach(p=>(p.ahch||[]).forEach(i=>{if(i.catId&&!CAT.items.some(z=>z.id===i.catId)){delete i.catId;ch=true}if(!i.catId){const c=by[(i.name||'').trim().toLowerCase()];if(c){i.catId=c;ch=true}}}));if(ch)persistLocal()}
+setTimeout(catLink,0);
+function keepY(){const y=window.scrollY;render();window.scrollTo(0,y)}
+function openCat(focusId){view.sheet='rocat';keepY();const q=document.getElementById('ro-q');if(q&&view.roQ){q.value=view.roQ;q.dispatchEvent(new Event('input',{bubbles:true}))}const bx=$app.querySelector('.rocat');if(!bx)return;
+  if(focusId){const el=bx.querySelector(`[data-ro="${CSS.escape(focusId)}"]`);if(el)el.scrollIntoView({block:'center'})}else bx.scrollTop=view.roScroll||0}
 function renderAh(p){
-  if(!p.ahch){p.ahch=AHCH.map(([name,periods,price])=>({id:uid(),name,periods,price,qty:''}));save(p.id)}
+  if(!p.ahch){p.ahch=AHCH.map(([name,periods,price])=>({id:uid(),name,periods,price,qty:''}));catLink();save(p.id)}
   const tot=ahTotal(p), used=p.ahch.filter(x=>num(x.qty));
   const body=`${segHtml()}<div class="kpis" style="grid-template-columns:1fr"><div class="kpi"><span>Итого аренда АХЧ</span><b>${money(tot)}</b></div></div>
    <p class="small muted" style="margin:0 4px 10px">${tot?'При выгрузке попадёт в «Отчёт» строкой «Аренда АХЧ»: 1 × '+money(tot)+', категория «Аренда АХЧ».':'Укажите количество у нужных позиций — сумма попадёт в «Отчёт» строкой «Аренда АХЧ».'}</p>
@@ -388,13 +397,20 @@ function sheetHtml(){
     <label class="field"><span>Наименование</span><input id="ah-name" value="${esc(x.name)}" placeholder="Например, шатёр"></label>
     <div class="btns" style="grid-template-columns:1fr 1fr 1fr;margin:0"><label class="field"><span>Периодов</span><input id="ah-per" inputmode="decimal" value="${esc(x.periods??'')}"></label><label class="field"><span>Цена за ед.</span><input id="ah-price" inputmode="decimal" value="${esc(x.price??'')}"></label><label class="field"><span>Кол-во ед.</span><input id="ah-qty" inputmode="decimal" value="${esc(x.qty??'')}"></label></div>
     <div class="btns"><button class="btn main ${view.ahId?'':'wide'}" data-act="ahsave">Сохранить</button>${view.ahId?'<button class="btn danger" data-act="ahdel">Удалить</button>':''}</div></div></div>`}
-  if(s==='rocat'){const have=new Set((p.ahch||[]).map(i=>(i.name||'').toLowerCase()));
+  if(s==='rocat'){const have=new Set((p.ahch||[]).flatMap(i=>[i.catId,(i.name||'').toLowerCase()])),sel=view.roSel||(view.roSel=new Set()),n=sel.size;
     return `<div class="sheet" data-act="closesheet"><div class="box rocat"><h3>Каталог</h3>
-    <p class="small muted" style="margin:0 4px 8px">Цены за смену. Отметьте галочками нужные позиции — они добавятся в АХЧ этого проекта.</p>
-    <input id="ro-q" class="roq" type="search" placeholder="Поиск по каталогу" autocomplete="off">
-    ${RORENT.map(([g,L])=>`<div class="rog"><h2>${esc(g)}</h2><div class="list">${L.map(([n,pr])=>{const i=RO_FLAT.findIndex(z=>z.n===n&&z.g===g),in_=have.has(n.toLowerCase());
-      return `<button class="item ro" data-ro="${i}" data-name="${esc(n.toLowerCase())}"><span class="cb" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span><div class="t"><div>${esc(n)}</div>${in_?'<div class="small muted">уже есть в АХЧ</div>':''}</div><div class="a">${money(pr)}</div></button>`}).join('')}</div></div>`).join('')}
-    <div class="robar"><button class="btn" data-act="closesheet">Отмена</button><button class="btn main" data-act="roadd" id="ro-add" disabled>Отметьте позиции</button></div></div></div>`}
+    <p class="small muted" style="margin:0 4px 8px">Цены за смену. Отметьте галочками нужные позиции — они добавятся в АХЧ этого проекта. Карандаш — изменить позицию.</p>
+    <div style="display:flex;gap:8px;align-items:center"><input id="ro-q" class="roq" type="search" placeholder="Поиск по каталогу" autocomplete="off" style="flex:1"><button class="pill" data-act="ronew" aria-label="Новая позиция в каталог"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg><span>Новая</span></button></div>
+    ${catGroups().map(([g,L])=>`<div class="rog"><h2>${esc(g)}</h2><div class="list">${L.map(z=>`<div class="item ro ${sel.has(z.id)?'on':''}" data-name="${esc(z.n.toLowerCase())}"><button class="rot" data-ro="${esc(z.id)}"><span class="cb" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span><div class="t"><div>${esc(z.n)}</div>${have.has(z.id)||have.has(z.n.toLowerCase())?'<div class="small muted">уже есть в АХЧ</div>':''}</div><div class="a">${money(z.pr)}</div></button><button class="roe" data-roedit="${esc(z.id)}" aria-label="Изменить: ${esc(z.n)}"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4Z"/><path d="m13.5 6.5 4 4"/></svg></button></div>`).join('')}</div></div>`).join('')}
+    <div class="robar"><button class="btn" data-act="closesheet">Отмена</button><button class="btn main" data-act="roadd" id="ro-add" ${n?'':'disabled'}>${n?'Добавить в АХЧ ('+n+')':'Отметьте позиции'}</button></div></div></div>`}
+  if(s==='roed'){const z=CAT.items.find(i=>i.id===view.roId)||{n:'',pr:'',g:view.roG||''},used=view.roId?Object.values(P).filter(q=>(q.ahch||[]).some(i=>i.catId===view.roId)).length:0;
+    return `<div class="sheet" data-act="rocatback"><div class="box"><h3>${view.roId?'Позиция каталога':'Новая позиция в каталог'}</h3>
+    <label class="field"><span>Наименование</span><input id="ro-n" value="${esc(z.n)}" placeholder="Например, шатёр 3х6"></label>
+    <div class="btns" style="grid-template-columns:1fr 1.4fr;margin:0"><label class="field"><span>Цена за смену</span><input id="ro-pr" inputmode="decimal" value="${esc(z.pr??'')}"></label><label class="field"><span>Раздел</span><input id="ro-g" list="ro-gl" value="${esc(z.g)}" placeholder="Разное"></label></div>
+    <datalist id="ro-gl">${catGroups().map(([g])=>`<option value="${esc(g)}">`).join('')}</datalist>
+    ${used?`<p class="small muted" style="margin:6px 4px 0">Новое название поменяется и в АХЧ (проектов с этой позицией: ${used}). Цена в проектах не меняется.</p>`:''}
+    <div class="btns"><button class="btn" data-act="rocatback">Отмена</button><button class="btn main" data-act="rosave">Сохранить</button></div>
+    ${view.roId?'<button class="btn danger" data-act="rodel" style="width:100%;margin-top:10px">Удалить из каталога</button>':''}</div></div>`}
   if(s==='wheel'){const x=(p.ahch||[]).find(i=>i.id===view.ahId);if(!x)return'';
     return `<div class="sheet" data-act="closesheet"><div class="box"><h3>${esc(x.name)}: количество</h3>
     <div class="drum" id="drum" role="slider" aria-valuemin="0" aria-valuemax="300" tabindex="0"><div class="drum-hl"></div><div class="drum-3d" id="drum3d"></div></div>
@@ -461,7 +477,7 @@ async function exportXlsx(p){
   }catch(e){ if(e&&e.code==='declined')return; toast('Не получилось выгрузить: '+(e&&(e.message||e.code)||'ошибка')) }
 }
 $app.addEventListener('click',e=>{
-  const t=e.target.closest('[data-mv],[data-wheel],[data-aq],[data-act],[data-open],[data-edit],[data-k],[data-cat],[data-tax],[data-pick],[data-aq],[data-ahedit],[data-ro]');if(!t)return;
+  const t=e.target.closest('[data-mv],[data-wheel],[data-aq],[data-act],[data-open],[data-edit],[data-k],[data-cat],[data-tax],[data-pick],[data-aq],[data-ahedit],[data-ro],[data-roedit]');if(!t)return;
   if(t.classList.contains('sheet')&&e.target!==t)return;
   const p=P[view.pid],a=t.dataset.act;
   if(t.dataset.open){view.tab='cash';view.name='project';view.pid=t.dataset.open;render();window.scrollTo(0,0);return}
@@ -475,7 +491,8 @@ $app.addEventListener('click',e=>{
   if(t.dataset.aq){const x=p.ahch.find(i=>i.id===t.dataset.aq),k=t.dataset.key||'qty';if(x){x[k]=Math.max(+(t.dataset.min||0),(num(x[k])||0)+(+t.dataset.d));save(p.id);const y=window.scrollY;render();window.scrollTo(0,y)}return}
   if(t.dataset.mv){const a=p.ahch,i=a.findIndex(z=>z.id===t.dataset.mv),j=i+(+t.dataset.d);if(i>=0&&j>=0&&j<a.length){[a[i],a[j]]=[a[j],a[i]];save(p.id);const y=window.scrollY,h=t.getBoundingClientRect().top;render();const nb=$app.querySelector(`[data-mv="${CSS.escape(a[j].id)}"][data-d="${t.dataset.d}"]`);window.scrollTo(0,nb?y+nb.getBoundingClientRect().top-h:y)}return}
   if(t.dataset.wheel){view.ahId=t.dataset.wheel;view.sheet='wheel';const y=window.scrollY;render();window.scrollTo(0,y);initWheel();return}
-  if(t.dataset.ro!=null){t.classList.toggle('on');const n=$app.querySelectorAll('.ro.on').length,b=document.getElementById('ro-add');b.disabled=!n;b.textContent=n?'Добавить в АХЧ ('+n+')':'Отметьте позиции';return}
+  if(t.dataset.ro!=null){const S=view.roSel||(view.roSel=new Set()),id=t.dataset.ro;S.has(id)?S.delete(id):S.add(id);t.parentNode.classList.toggle('on',S.has(id));const n=S.size,b=document.getElementById('ro-add');b.disabled=!n;b.textContent=n?'Добавить в АХЧ ('+n+')':'Отметьте позиции';return}
+  if(t.dataset.roedit){const bx=$app.querySelector('.rocat');view.roScroll=bx?bx.scrollTop:0;view.roQ=document.getElementById('ro-q')?.value||'';view.roId=t.dataset.roedit;view.sheet='roed';keepY();return}
   if(t.dataset.ahedit){view.ahId=t.dataset.ahedit;view.sheet='ahitem';render();return}
   if(t.dataset.tax!=null){view.draft.tax=t.dataset.tax;view.sheet=null;render();return}
   if(t.dataset.cat!=null){view.draft.cat=t.dataset.cat;view.sheet=null;render();return}
@@ -507,12 +524,21 @@ $app.addEventListener('click',e=>{
     case'tabbn':view.tab='bn';render();break;
     case'tabah':view.tab='ah';view.reorder=false;render();break;
     case'reorder':{view.reorder=!view.reorder;const y=window.scrollY;render();window.scrollTo(0,y);break}
-    case'rocat':view.sheet='rocat';{const y=window.scrollY;render();window.scrollTo(0,y)}break;
-    case'roadd':{const sel=[...$app.querySelectorAll('.ro.on')].map(b=>RO_FLAT[+b.dataset.ro]);if(!sel.length)return;sel.forEach(z=>p.ahch.push({id:uid(),name:z.n,periods:1,price:z.pr,qty:''}));save(p.id);view.sheet=null;render();window.scrollTo(0,document.body.scrollHeight);toast('Добавлено в АХЧ: '+sel.length);break}
+    case'rocat':view.sheet='rocat';view.roSel=new Set();view.roScroll=0;view.roQ='';keepY();break;
+    case'rocatback':openCat();break;
+    case'ronew':{const bx=$app.querySelector('.rocat');view.roScroll=bx?bx.scrollTop:0;view.roQ=document.getElementById('ro-q')?.value||'';view.roId=null;view.sheet='roed';keepY();setTimeout(()=>document.getElementById('ro-n')?.focus(),50);break}
+    case'rosave':{const n=document.getElementById('ro-n').value.trim(),pr=num(document.getElementById('ro-pr').value.trim().replace(/\s/g,'').replace(',','.')),g=document.getElementById('ro-g').value.trim()||'Разное';
+      if(!n){toast('Введите наименование');return}
+      if(view.roId){const z=CAT.items.find(i=>i.id===view.roId);let k=0;if(z.g!==g){CAT.items=CAT.items.filter(i=>i!==z);z.g=g;const last=CAT.items.map(i=>i.g).lastIndexOf(g);CAT.items.splice(last<0?CAT.items.length:last+1,0,z)}z.n=n;z.pr=pr;
+        Object.values(P).forEach(q=>{let c=false;(q.ahch||[]).forEach(i=>{if(i.catId===z.id&&i.name!==n){i.name=n;c=true;k++}});if(c)q.upd=Date.now()});persistLocal();catSave();openCat();toast(k?'Сохранено. Переименовано в АХЧ: '+k:'Сохранено')}
+      else{const z={id:'u'+uid(),g,n,pr};const last=CAT.items.map(i=>i.g).lastIndexOf(g);CAT.items.splice(last<0?CAT.items.length:last+1,0,z);catSave();(view.roSel||(view.roSel=new Set())).add(z.id);openCat(z.id);toast('Добавлено в каталог')}
+      break}
+    case'rodel':{CAT.items=CAT.items.filter(i=>i.id!==view.roId);view.roSel?.delete(view.roId);catSave();openCat();toast('Удалено из каталога. В проектах позиция осталась');break}
+    case'roadd':{const S=view.roSel||new Set(),sel=CAT.items.filter(z=>S.has(z.id));if(!sel.length)return;sel.forEach(z=>p.ahch.push({id:uid(),name:z.n,periods:1,price:z.pr,qty:'',catId:z.id}));save(p.id);view.roSel=new Set();view.sheet=null;render();window.scrollTo(0,document.body.scrollHeight);toast('Добавлено в АХЧ: '+sel.length);break}
     case'ahnew':view.ahId=null;view.sheet='ahitem';render();setTimeout(()=>document.getElementById('ah-name')?.focus(),50);break;
     case'ahsave':{const g=id=>document.getElementById(id).value.trim(),nn=v=>num(v.replace(',','.'));const name=g('ah-name');if(!name){toast('Введите наименование');return}
       const v={name,periods:nn(g('ah-per')),price:nn(g('ah-price')),qty:nn(g('ah-qty'))};
-      if(view.ahId)Object.assign(p.ahch.find(i=>i.id===view.ahId),v);else p.ahch.push({id:uid(),...v});save(p.id);view.sheet=null;render();break}
+      if(view.ahId){const x=p.ahch.find(i=>i.id===view.ahId);if(x.name!==v.name)delete x.catId;Object.assign(x,v)}else p.ahch.push({id:uid(),...v});save(p.id);view.sheet=null;render();break}
     case'wheelok':{const v=num(String(document.getElementById('wheel-in').value).replace(',','.'));const x=p.ahch.find(i=>i.id===view.ahId);if(x){x.qty=v==null?0:Math.max(0,v);save(p.id)}view.sheet=null;const y=window.scrollY;render();window.scrollTo(0,y);break}
     case'ahdel':p.ahch=p.ahch.filter(i=>i.id!==view.ahId);save(p.id);view.sheet=null;render();break;
     case'ahall':{const n=num(document.getElementById('ah-all').value.replace(',','.'));if(n==null){toast('Введите число периодов');return}p.ahch.forEach(i=>i.periods=n);save(p.id);render();toast('Периодов у всех позиций: '+n);break}
@@ -545,7 +571,7 @@ document.addEventListener('keydown',e=>{if(!view.draft||!view.showPad||e.target.
 $app.addEventListener('change',e=>{if(e.target.dataset?.f==='phone'&&view.draft){e.target.value=fmtPhone(e.target.value,false);view.draft.phone=e.target.value}});
 $app.addEventListener('change',async e=>{if(e.target.id!=='restore'||!e.target.files[0])return;
   try{const d=JSON.parse(await e.target.files[0].text());if(!d.projects)throw 0;let n=0;
-    for(const k in d.projects){const r=d.projects[k];if(!P[k]||(r.upd||0)>(P[k].upd||0)){P[k]=r;n++}}persistLocal();render();toast('Восстановлено проектов: '+n)}
+    for(const k in d.projects){const r=d.projects[k];if(!P[k]||(r.upd||0)>(P[k].upd||0)){P[k]=r;n++}}if(d.cat&&Array.isArray(d.cat.items)&&(d.cat.at||0)>(CAT.at||0)){CAT=d.cat;localStorage.setItem('ledger.cat',JSON.stringify(CAT))}catLink();persistLocal();render();toast('Восстановлено проектов: '+n)}
   catch(err){toast('Это не файл резервной копии')}});
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 if('serviceWorker' in navigator){const had=!!navigator.serviceWorker.controller;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had&&!view.draft)location.reload()})}
