@@ -209,9 +209,10 @@ const view={name:'home',pid:null,draft:null,sheet:null,showPad:true,arch:false};
 function persistLocal(){try{localStorage.setItem(LS,JSON.stringify(P));localStorage.setItem('ledger.chg',Date.now())}catch(e){toast('Не удалось сохранить: память браузера заполнена')}}
 function save(id){P[id].upd=Date.now();persistLocal()}
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
-async function shareFile(name,blob,type){
+const IS_DESKTOP=matchMedia('(pointer:fine)').matches&&!/iPhone|iPad|iPod|Android/i.test(navigator.userAgent)&&!(navigator.maxTouchPoints>1);
+async function shareFile(name,blob,type,dl){
   const file=new File([blob],name,{type});
-  if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:name})}catch(e){if(e.name!=='AbortError')throw e;return false}return true}
+  if(!dl&&navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:name})}catch(e){if(e.name!=='AbortError')throw e;return false}return true}
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},4000);return true;
 }
 /* ---------- резервная копия ---------- */
@@ -221,7 +222,7 @@ const bkSave=()=>{try{localStorage.setItem('ledger.bk',JSON.stringify(BK))}catch
 const lastChange=()=>+(localStorage.getItem('ledger.chg')||0);
 const needBackup=()=>Object.keys(P).length>0&&lastChange()>(BK.at||0)&&Date.now()-(BK.at||0)>BK_EVERY;
 async function doBackup(){
-  try{const ok=await shareFile('Расходы — резервная копия.json',new Blob([JSON.stringify({app:'ledger',v:1,at:Date.now(),projects:P,cat:CAT})]),'application/json');
+  try{const ok=await shareFile('Расходы — резервная копия.json',new Blob([JSON.stringify({app:'ledger',v:1,at:Date.now(),projects:P,cat:CAT})]),'application/json',IS_DESKTOP);
     if(ok){BK.at=Date.now();bkSave();toast('Резервная копия сохранена');render()}}
   catch(e){toast('Не удалось сохранить копию')}
 }
@@ -328,7 +329,7 @@ function renderEditProject(p){
     <label class="field"><span>Ответственный</span><input id="f-resp" value="${esc(d.resp||'')}" placeholder="Имя"></label>
     <label class="field"><span>Категории (через запятую, до 20) — попадут в «Сводку»</span><input id="f-cats" value="${esc((d.cats||DEF_CATS).join(', '))}"></label>
     <div class="btns"><button class="btn main wide" data-act="savep">${isNew?'Создать':'Сохранить'}</button>
-    ${isNew?'':`<button class="btn xl wide" data-act="export">Выгрузить в Excel</button><button class="btn" data-act="archp">${p.archived?'Вернуть из архива':'В архив'}</button><button class="btn danger" data-act="delp">Удалить проект</button>`}</div>`);
+    ${isNew?'':`${IS_DESKTOP?'<button class="btn xl wide" data-act="exportdl">Скачать Excel на компьютер</button><button class="btn wide" data-act="export">Отправить Excel…</button>':'<button class="btn xl wide" data-act="export">Выгрузить в Excel</button>'}<button class="btn" data-act="archp">${p.archived?'Вернуть из архива':'В архив'}</button><button class="btn danger" data-act="delp">Удалить проект</button>`}</div>`);
   if(isNew) setTimeout(()=>document.getElementById('f-name')?.focus(),50);
 }
 function renderEntry(p){
@@ -467,13 +468,13 @@ function saveEntry(){
     p.expenses=(p.expenses||[]).filter(i=>i.id!==x.id).concat(x)}
   save(p.id); view.draft=null; render(); toast('Сохранено');
 }
-async function exportXlsx(p){
+async function exportXlsx(p,dl){
   try{
     toast('Готовлю Excel…');
     const tpl=window.__tpl||(window.__tpl=await (await fetch('template.json')).json());
     const bytes=await buildReport(tpl,p,JSZip,today());
     const name=`Отчёт ${p.name.replace(/[\\/:*?"<>|]/g,' ').trim()} ${ru(today())}.xlsx`;
-    await shareFile(name,new Blob([bytes]),'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    await shareFile(name,new Blob([bytes]),'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',dl);if(dl)toast('Файл скачан: '+name);
   }catch(e){ if(e&&e.code==='declined')return; toast('Не получилось выгрузить: '+(e&&(e.message||e.code)||'ошибка')) }
 }
 $app.addEventListener('click',e=>{
@@ -544,6 +545,7 @@ $app.addEventListener('click',e=>{
     case'ahall':{const n=num(document.getElementById('ah-all').value.replace(',','.'));if(n==null){toast('Введите число периодов');return}p.ahch.forEach(i=>i.periods=n);save(p.id);render();toast('Периодов у всех позиций: '+n);break}
     case'taxes':view.sheet='taxes';render();break;
     case'export':exportXlsx(p);break;
+    case'exportdl':exportXlsx(p,true);break;
     case'backup':doBackup();break;
     case'bkfirst':BK.seen=1;bkSave();view.sheet=null;render();doBackup();break;
     case'bkok':BK.seen=1;bkSave();view.sheet=null;render();break;
