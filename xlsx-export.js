@@ -28,9 +28,9 @@
     });
   }
 
-  const TAXES = ['СЗ 6%', 'ИП 9%', 'ИП 10%', 'ИП 11%', 'ИП 12%', 'ИП 9% + НДС 5%', 'ИП 10% + НДС 5%', 'ИП 11% + НДС 5%', 'ИП 12% + НДС 5%'];
+  const TAXES = ['СЗ 6%', 'ИП 9%', 'ИП 10%', 'ИП 11%', 'ИП 12%', 'ИП 9% + НДС 5%', 'ИП 10% + НДС 5%', 'ИП 11% + НДС 5%', 'ИП 12% + НДС 5%', 'ООО 22%'];
   const taxRate = t => { const m = /(\d+)%/.exec(t || ''); return m ? +m[1] / 100 : null; };
-  const grossOf = (net, t) => net / (1 - (taxRate(t) || 0)) * (/НДС/.test(t || '') ? 1.05 : 1);
+  const grossOf = (net, t) => /ООО/.test(t || '') ? net * (1 + (taxRate(t) || 0)) : net / (1 - (taxRate(t) || 0)) * (/НДС/.test(t || '') ? 1.05 : 1);
   const AHCH = [['Стол складной Big (183x76)',1,350],['Рейл',1,600],['Скатерть черная',1,100],['Стул пластик',1,100],['Стул мягкий',1,300],['Рация',1,200],['Пилот',1,100],['Катушка 25 м',1,300],['Отпариватель MIE Deluxe',1,1500],['Колонка Bluetooth + Aux',1,1000],['Тепловая пушка 3 кВт',1,350],['Свет в палатку',1,250],['Рейл',1,600],['Холодильник',1,2000],['Микроволновая печь',1,500]];
   root.AHCH = AHCH; root.TAXES = TAXES; root.taxRate = taxRate; root.grossOf = grossOf;
 
@@ -108,7 +108,7 @@
       S[r].H = d ? { n: serial(d) } : { e: true }; S[r].I = d ? { n: byDay[d] } : { e: true };
     }
 
-    // Безнал: rows from 5; Сводка K4:N25 by department, K29:N39 by tax type
+    // Безнал: rows from 5; Сводка K4:N25 by department, K29:N40 by tax type (row 38 ООО, 39 not chosen, 40 total)
     const B = {}, TAXES = root.TAXES;
     const cl = [...(p.cashless || [])].sort((a, b) => (a.date || '').localeCompare(b.date || '') || (a.t || 0) - (b.t || 0));
     let bNet = 0, bGross = 0; const dep = [], depNet = {}, depGross = {}, txNet = {}, txGross = {};
@@ -133,8 +133,8 @@
     let tN = 0, tG = 0;
     TAXES.forEach((t, i) => { const r = 29 + i, a = txNet[t] || 0, g = txGross[t] || 0; tN += a; tG += g;
       S[r] = Object.assign(S[r] || {}, { L: { n: a }, M: { n: g }, N: { n: g - a } }) });
-    S[38] = Object.assign(S[38] || {}, { L: { n: bNet - tN }, M: { n: bGross - tG }, N: { n: (bGross - tG) - (bNet - tN) } });
-    S[39] = Object.assign(S[39] || {}, { L: { n: bNet }, M: { n: bGross }, N: { n: bGross - bNet } });
+    S[39] = Object.assign(S[39] || {}, { L: { n: bNet - tN }, M: { n: bGross - tG }, N: { n: (bGross - tG) - (bNet - tN) } });
+    S[40] = Object.assign(S[40] || {}, { L: { n: bNet }, M: { n: bGross }, N: { n: bGross - bNet } });
 
     const zip = new JSZip();
     for (const path in parts) {
