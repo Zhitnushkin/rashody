@@ -202,6 +202,7 @@ const total=x=>{const k=num(x.qty)??1,p=num(x.price),h=num(x.hours),r=num(x.rate
 
 let P={}; // projects by id
 try{P=JSON.parse(localStorage.getItem(LS)||'{}')}catch(e){}
+{const R={"Стол": "Стол складной Big (183x76)", "Скатерть": "Скатерть черная", "Стул пластиковый": "Стул пластик", "Рации": "Рация", "Сетевой фильтр": "Пилот", "Удлинитель на катушке": "Катушка 25 м", "Отпариватель": "Отпариватель MIE Deluxe", "Колонка": "Колонка Bluetooth + Aux", "Тепловая пушка": "Тепловая пушка 3 кВт", "Свет палаточный": "Свет в палатку", "Микроволновка": "Микроволновая печь"};if(!localStorage.getItem('ledger.mig.ahnames')){Object.values(P).forEach(p=>(p.ahch||[]).forEach(i=>{if(R[i.name])i.name=R[i.name]}));localStorage.setItem(LS,JSON.stringify(P));localStorage.setItem('ledger.mig.ahnames','1')}}
 const view={name:'home',pid:null,draft:null,sheet:null,showPad:true,arch:false};
 
 /* ---------- storage (только на устройстве) ---------- */
