@@ -329,7 +329,7 @@ function renderEditProject(p){
     <label class="field"><span>Ответственный</span><input id="f-resp" value="${esc(d.resp||'')}" placeholder="Имя"></label>
     <label class="field"><span>Категории (через запятую, до 20) — попадут в «Сводку»</span><input id="f-cats" value="${esc((d.cats||DEF_CATS).join(', '))}"></label>
     <div class="btns"><button class="btn main wide" data-act="savep">${isNew?'Создать':'Сохранить'}</button>
-    ${isNew?'':`${IS_DESKTOP?'<button class="btn xl wide" data-act="exportdl">Скачать Excel на компьютер</button><button class="btn wide" data-act="export">Отправить Excel…</button>':'<button class="btn xl wide" data-act="export">Выгрузить в Excel</button>'}<button class="btn" data-act="archp">${p.archived?'Вернуть из архива':'В архив'}</button><button class="btn danger" data-act="delp">Удалить проект</button>`}</div>`);
+    ${isNew?'':`<button class="btn xl wide" data-act="${IS_DESKTOP?'exportdl':'export'}">Скачать</button><button class="btn" data-act="archp">${p.archived?'Вернуть из архива':'В архив'}</button><button class="btn danger" data-act="delp">Удалить проект</button>`}</div>`);
   if(isNew) setTimeout(()=>document.getElementById('f-name')?.focus(),50);
 }
 function renderEntry(p){
